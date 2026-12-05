@@ -347,6 +347,7 @@
 		A580D05C2847CE1E3838B371 /* QuickLookPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9D14F126A7A6B0BAF69C1B /* QuickLookPresenter.swift */; };
 		A652770546448411955ADD0E /* SettingsToolbarAccessories.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE01BC94B28C281E99C97DDE /* SettingsToolbarAccessories.swift */; };
 		A68E3E6C2500AB9707C47DBD /* ActionChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 108E36CD124AAFD86FD11118 /* ActionChrome.swift */; };
+		A6B5E8AF237F47AC7A556114 /* OCRResultPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FB268D3F1C3171901369AC5 /* OCRResultPanelTests.swift */; };
 		A7E82FF079C421CFC34B859B /* ElectronAccessibilityEnablerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF4E2C5E04391EE62481CFB /* ElectronAccessibilityEnablerTests.swift */; };
 		A84AC0EE09C7C092975A8641 /* GroupEditorPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CF590B61F0C97749C6628A1 /* GroupEditorPage.swift */; };
 		A93C09CC9AF91C0C1D6EB765 /* AIConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B8E594506CA8101F91FE94C /* AIConversationTests.swift */; };
@@ -798,6 +799,7 @@
 		6D2717804C4DC26A77E2F50F /* ExtensionPackageResolverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionPackageResolverTests.swift; sourceTree = "<group>"; };
 		6D2CD73334B7B4D222062C30 /* ActionVisibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionVisibilityTests.swift; sourceTree = "<group>"; };
 		6E15ACA717AFB2E02C6D8982 /* ShortcutsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsPage.swift; sourceTree = "<group>"; };
+		6FB268D3F1C3171901369AC5 /* OCRResultPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OCRResultPanelTests.swift; sourceTree = "<group>"; };
 		6FF3B12A16763A7B975022F1 /* AXWebAreaStrategyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXWebAreaStrategyTests.swift; sourceTree = "<group>"; };
 		704D6BE45F2AF94603F2FA07 /* ExtensionManifest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionManifest.swift; sourceTree = "<group>"; };
 		7065CFC746479DF29BD1525F /* ExtensionTrustStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionTrustStateTests.swift; sourceTree = "<group>"; };
@@ -1895,6 +1897,7 @@
 				8898F579917FE375DDEE7778 /* MultiActionExtensionTests.swift */,
 				37E5F9E5FBBD5B5621D7C663 /* NativeContentDetectorTests.swift */,
 				8B661E6EEBB238748D4D892E /* NewExtensionKindTests.swift */,
+				6FB268D3F1C3171901369AC5 /* OCRResultPanelTests.swift */,
 				937828702CCD77C9873111B7 /* OCRResultViewTests.swift */,
 				0E467628FCBF3B46387A7A43 /* OnboardingWindowControllerTests.swift */,
 				8CB9BA0577EDDA7E174755C2 /* OpenClipJSHostTests.swift */,
@@ -2237,6 +2240,7 @@
 				E94E8E1A91416CA1E54B9BFD /* MultiActionExtensionTests.swift in Sources */,
 				F9F14FFBC4A027ABAEA83CEE /* NativeContentDetectorTests.swift in Sources */,
 				7D42035CA10D7F64198D4265 /* NewExtensionKindTests.swift in Sources */,
+				A6B5E8AF237F47AC7A556114 /* OCRResultPanelTests.swift in Sources */,
 				50AF3024D5B949DE33C2E56E /* OCRResultViewTests.swift in Sources */,
 				D6F88E415ABB12BB4050C88E /* OnboardingWindowControllerTests.swift in Sources */,
 				ED408F095ADAD70E95B15D39 /* OpenClipJSHostTests.swift in Sources */,

@@ -1074,7 +1074,13 @@ public class PopupWindowController {
 
     /// Collapses the result card back to the actions bar. Never hides the popup.
     public func exitContent() {
-        guard modeStore.mode == .content else { return }
+        guard modeStore.mode == .content || modeStore.mode == .ocrResult else { return }
+        modeStore.ocrResult = nil
+        if modeStore.mode == .ocrResult {
+            // The OCR panel has no bar to go back to; closing it ends the session.
+            hide(reason: "exitOCRResult")
+            return
+        }
         if refiningPrevious != nil {
             // Leaving the card drops a follow-up in flight; the stream must not re-open it.
             activeStreamingTask?.cancel()
@@ -2442,6 +2448,13 @@ public class PopupWindowController {
     /// the source app so Copy can still be delivered there when the user picks a button.
     public func showOCRResult(_ text: String, for context: SelectionContext) {
         guard let panel else { return }
+        let selectionContext = Self.anchoredContext(context.with(text: text).with(
+            pasteTargetAvailable: PasteAvailability.effective(policy: context.appPolicy, probe: modeStore.canPaste)
+        ))
+        currentContext = selectionContext
+        // Translate and Explain run through runAIPreset, which reads the session's action
+        // context; without it the buttons would silently do nothing.
+        currentActionContext = ActionContext(selection: selectionContext, modifiers: [])
         modeStore.resultCard = nil
         modeStore.ocrResult = OCRResultPayload(text: text)
         previousFrontmostApp = NSRunningApplication(processIdentifier: context.sourceApp.processIdentifier ?? -1)
@@ -2456,12 +2469,10 @@ public class PopupWindowController {
     /// path a text selection uses. The recognized text replaces the selection.
     func runOCRResultAction(_ outcome: OCRResultModel.Outcome, text: String) {
         let presetID = outcome == .translate ? "translate" : "explain"
-        guard let preset = AIServiceManager.shared.preset(forActionID: presetID) else {
+        guard let preset = AIServiceManager.shared.preset(forActionID: AIAction(presetID: presetID, title: "").id) else {
             Log.ai.error("No built-in preset for OCR outcome \(String(describing: outcome), privacy: .public)")
             return
         }
-        modeStore.ocrResult = nil
-        modeStore.mode = .actions
         runAIPreset(prompt: AIServiceManager.shared.promptForPreset(preset),
                     title: preset.title,
                     presetID: preset.id,

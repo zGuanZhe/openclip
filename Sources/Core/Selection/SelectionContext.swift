@@ -120,6 +120,29 @@ public struct SelectionContext: Sendable {
         )
     }
 
+    public func with(text: String) -> SelectionContext {
+        SelectionContext(
+            text: text,
+            sourceApp: sourceApp,
+            cursorPosition: cursorPosition,
+            mouseDownLocation: mouseDownLocation,
+            selectionBounds: selectionBounds,
+            timestamp: timestamp,
+            appPolicy: appPolicy,
+            isClipboardFallback: isClipboardFallback,
+            html: html,
+            rtf: rtf,
+            flavors: flavors,
+            contentDetection: contentDetection,
+            selectionGeneration: selectionGeneration,
+            source: source,
+            isEditable: isEditable,
+            usedKeyboardCopy: usedKeyboardCopy,
+            pasteTargetAvailable: pasteTargetAvailable,
+            traceID: traceID
+        )
+    }
+
     public func with(isEditable: Bool? = nil, pasteTargetAvailable: Bool? = nil) -> SelectionContext {
         SelectionContext(
             text: text,
