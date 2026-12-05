@@ -33,11 +33,20 @@ final class OCRResultPanelTests: XCTestCase {
     func testShowOCRResultEntersPanelAndRecordsActionContext() {
         let controller = controller()
         controller.showOCRResult("recognized words", for: ocrContext())
-
         XCTAssertEqual(controller.modeStore.mode, .ocrResult)
         XCTAssertEqual(controller.modeStore.ocrResult?.text, "recognized words")
         XCTAssertNotNil(controller.currentActionContext,
                         "Translate and Explain read the action context; a nil one silently drops both")
+        controller.hide()
+    }
+
+    /// A capture never goes through `show(for:)`, which is what creates the panel. Before this
+    /// regression fix the OCR panel was built on a nil panel and returned without showing.
+    func testShowOCRResultCreatesThePanelWhenNoSessionOpenedOne() {
+        let controller = PopupWindowController(settingsStore: MemorySettingsStore())
+        XCTAssertNil(controller.panel)
+        controller.showOCRResult("latent text", for: ocrContext())
+        XCTAssertNotNil(controller.panel, "the OCR panel builds its own window")
         controller.hide()
     }
 

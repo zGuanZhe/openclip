@@ -6105,6 +6105,34 @@
         }
       }
     },
+    "Couldn't read the selection. Select the text first, then press the shortcut.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能读到选中的文字。请先选中文字，再按快捷键。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒能讀到選取的文字。請先選取文字，再按快速鍵。"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de lire la sélection. Sélectionnez le texte, puis utilisez le raccourci."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したテキストを読み取れませんでした。テキストを選択してからショートカットを押してください。"
+          }
+        }
+      }
+    },
     "Create": {
       "localizations": {
         "zh-Hans": {

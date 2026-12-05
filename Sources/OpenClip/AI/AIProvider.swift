@@ -98,8 +98,7 @@ extension AIProvider {
     public func processStream(branching conversation: AIConversation, selection: String, stepIndex: Int) -> AsyncThrowingStream<String, Error> {
         let path = conversation.pathToStep(at: stepIndex)
         let source = path.last?.result ?? conversation.original
-        let prompt = "Explain the selected term in the answer below, in the same language as the answer. Selected term: \(selection)"
-        return processStream(prompt: prompt, text: source)
+        return processStream(prompt: AIConversation.branchInstruction(selection: selection), text: source)
     }
 
     public func process(prompt: String, text: String) async throws -> String {

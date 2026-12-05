@@ -79,19 +79,39 @@ public struct AIConversation: Equatable, Sendable {
     /// Builds the request for "explain this word in your answer": the path down to
     /// `stepIndex`, then the selected word as the instruction. A sibling follow-up
     /// asked after that step is not part of the branch and stays out.
+    ///
+    /// Both the answer the word was picked from and the word itself are labelled and
+    /// differentiated in one message, so a model that ignores chat history still knows
+    /// which text is the term to explain and which is the context around it.
     func branchRequest(selection: String, stepIndex: Int, customGuidelines: String?) -> (system: String, messages: [AIChatMessage])? {
         guard let task = steps.first?.instruction else { return nil }
         let path = pathToStep(at: stepIndex)
         guard let last = path.last else { return nil }
         let system = AIRequestSupport.followUpSystemPrompt(for: task, customGuidelines: customGuidelines)
         var messages: [AIChatMessage] = []
-        messages.append(.init(role: .user, content: AIRequestSupport.userContent(for: original)))
         for step in path.dropLast() {
+            messages.append(.init(role: .user, content: AIRequestSupport.userContent(for: step.result)))
             messages.append(.init(role: .assistant, content: "<result>\n\(step.result)\n</result>"))
         }
         messages.append(.init(role: .assistant, content: "<result>\n\(last.result)\n</result>"))
-        messages.append(.init(role: .user, content: selection))
+        messages.append(.init(role: .user, content: Self.branchInstruction(selection: selection)))
         return (system, messages)
+    }
+
+    /// The word and the answer it came from, in one prompt. The `<context>` block is the
+    /// only place the model sees the surrounding text; without it the term is explained
+    /// in the abstract instead of as it is used here.
+    static func branchInstruction(selection: String) -> String {
+        let term = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        return """
+            Explain the selected term as it is used in the answer above.
+
+            <selected_term>
+            \(term)
+            </selected_term>
+
+            Answer in the same language as the answer above. Explain ONLY the selected term: what it means here, in this sentence's context. Do not summarise or re-explain the rest of the answer. Output the explanation alone, with no greeting or closing question.
+            """
     }
 
     /// Current instruction first, then history labelled as already applied so it is not redone.

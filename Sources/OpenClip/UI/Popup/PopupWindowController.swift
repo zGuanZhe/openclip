@@ -856,7 +856,10 @@ public class PopupWindowController {
             file: file,
             color: color,
             versionIndex: versionIndex,
-            versionCount: versionCount
+            versionCount: versionCount,
+            // A follow-up streams the main answer in place; the branches already answered from
+            // it belong to this card and must survive every re-render of it.
+            branches: modeStore.resultCard?.branches ?? []
         )
         if !isStreaming {
             // A settled card takes keyboard focus without requiring a click. The follow-up field
@@ -2322,7 +2325,10 @@ public class PopupWindowController {
             icon: nil,
             isStreaming: true,
             original: previous.original,
-            isRefining: true
+            isRefining: true,
+            // A follow-up re-streams the main answer in the same card; the explain branches
+            // already answered from it stay put instead of vanishing mid-conversation.
+            branches: previous.branches
         )
 
         let task = Task { @MainActor in
@@ -2446,8 +2452,9 @@ public class PopupWindowController {
 
     /// Shows the OCR panel for text recognized from a screen region. The panel keeps
     /// the source app so Copy can still be delivered there when the user picks a button.
+    /// The panel only exists once a session has opened it, and capture never goes through
+    /// `show(for:)`, so this builds it first.
     public func showOCRResult(_ text: String, for context: SelectionContext) {
-        guard let panel else { return }
         let selectionContext = Self.anchoredContext(context.with(text: text).with(
             pasteTargetAvailable: PasteAvailability.effective(policy: context.appPolicy, probe: modeStore.canPaste)
         ))
@@ -2459,10 +2466,75 @@ public class PopupWindowController {
         modeStore.ocrResult = OCRResultPayload(text: text)
         previousFrontmostApp = NSRunningApplication(processIdentifier: context.sourceApp.processIdentifier ?? -1)
             ?? NSWorkspace.shared.frontmostApplication
+        modeStore.mode = .ocrResult
+        let panel = standingPanel(for: selectionContext)
         panel.allowsKey = true
         panel.makeKeyAndOrderFront(nil)
-        modeStore.mode = .ocrResult
         fitPanelToContent()
+    }
+
+    /// Creates and places the popup for surfaces that don't come through `show(for:)`, such
+    /// as the OCR panel. An existing panel is reused and re-placed against `context`.
+    private func standingPanel(for context: SelectionContext) -> PopupPanel {
+        let panel = self.panel ?? PopupPanel()
+        self.panel = panel
+        panel.pinBottomEdgeOnResize = false
+        panel.releasesBottomPinAfterGrowth = false
+        panel.horizontalAnchor = .none
+        isScrollDismissalSuspended = false
+        let screen = PopupPositioner.screen(containing: context.cursorPosition) ?? NSScreen.main
+        let screenBounds = screen?.visibleFrame ?? Self.fallbackScreenBounds
+        panel.heightCap = PopupMetrics.popupMaxHeight
+
+        let actionContext = currentActionContext ?? ActionContext(selection: context, modifiers: [])
+        let rootView = PopupView(
+            settingsStore: settingsStore,
+            actions: currentActions ?? [],
+            allActions: currentActions ?? [],
+            context: actionContext,
+            screenWidth: screenBounds.width,
+            initialAICardAboveBar: cardAbove,
+            modeStore: modeStore,
+            sessionID: aiSessionID,
+            onExitContent: { [weak self] in self?.exitContent() },
+            onDismissContent: { [weak self] in self?.hide() },
+            onCardDrag: { [weak self] phase in self?.handleCardDrag(phase) },
+            onResize: { [weak self] edge, phase in self?.handleResize(edge, phase: phase) },
+            onPinCard: { [weak self] in self?.pinCard() },
+            onCardEffect: { [weak self] result in self?.performCardEffect(result) },
+            onResult: { [weak self] result in self?.deliverResult(result) },
+            onContentSizeChange: { [weak self] size in
+                self?.resizePanel(to: size)
+                self?.keepPanelOnScreen()
+                self?.updateToastPlacement()
+            },
+            onOCRResultAction: { [weak self] outcome, text in
+                self?.runOCRResultAction(outcome, text: text)
+            },
+            onExplainSelection: { [weak self] term, stepIndex in
+                self?.runExplainSelection(term, stepIndex: stepIndex)
+            }
+        )
+        syncPanelAppearance(panel)
+        let hosting = PopupPanel.ContentView(rootView: rootView)
+        hosting.onMouseMoved = { [weak self] in self?.handleTrackingMouseMoved() }
+        panel.contentView = hosting
+        panel.contentView?.layoutSubtreeIfNeeded()
+
+        let size = sanitizedPopupSize(panel.contentView?.fittingSize)
+        let rawAlignment = settingsStore.get(SettingKey.popupAlignment)
+        let alignment = PopupBarAlignment(rawValue: rawAlignment) ?? .left
+        let rawVertical = settingsStore.get(SettingKey.popupVerticalPosition)
+        let verticalPosition = PopupVerticalPosition(rawValue: rawVertical) ?? .auto
+        positionPanel(panel, size: size, for: context, alignment: alignment, verticalPosition: verticalPosition)
+        lastPopupFrame = panel.frame
+        panel.horizontalAnchor = .center
+        if NSClassFromString("XCTestCase") == nil {
+            panel.orderFront(nil)
+        }
+        setupMonitors()
+        updatePopupHover(at: NSEvent.mouseLocation)
+        return panel
     }
 
     /// Runs translate or explain on the recognized OCR text, through the same preset

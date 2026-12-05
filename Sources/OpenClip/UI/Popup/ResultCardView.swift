@@ -847,11 +847,6 @@ public struct ResultCardView: View {
                     .padding(.horizontal, horizontalTextInset)
                     .padding(.vertical, 8 * scale)
                     .draggable(payload.text)
-                    .simultaneousGesture(
-                        // Markdown and plain text both back their selection with an AX text
-                        // range, so a mouse-up is the moment to read what was just selected.
-                        DragGesture(minimumDistance: 0).onEnded { _ in readInlineSelection() }
-                    )
                     .overlay(alignment: .topTrailing) {
                         if let term = selectedTerm {
                             explainButton(for: term)
@@ -899,12 +894,6 @@ public struct ResultCardView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundColor(payload.isError ? Color.red : (payload.isRefining ? Color.primary.opacity(0.55) : Color.primary))
         }
-    }
-
-    /// Reads what the user just selected and offers "explain" for it when it is a term.
-    private func readInlineSelection() {
-        let selected = InlineSelectionReader.selectedText()
-        selectedTerm = SelectedRangeTracker.shouldOfferExplain(selection: selected, in: payload.text) ? selected : nil
     }
 
     /// The "explain this word" affordance, shown while a term is selected in the answer.
@@ -962,12 +951,19 @@ public struct ResultCardView: View {
                 Text(branch.instruction)
                     .font(.system(size: 11.5 * scale, weight: .medium))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
             if branch.text.isEmpty && branch.isStreaming {
                 ProgressView().controlSize(.mini)
             } else {
-                Text(branch.text)
-                    .font(.system(size: 12.5 * scale))
+                // The branch answer stays selectable too, so a term inside it can be explained
+                // the same way as one in the main answer.
+                SelectableTextView(text: branch.text,
+                                   fontSize: 12.5 * scale,
+                                   onSelectionChange: { term in
+                                       selectedTerm = SelectedRangeTracker.shouldOfferExplain(selection: term, in: branch.text) ? term : nil
+                                   })
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

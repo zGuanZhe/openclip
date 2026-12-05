@@ -313,9 +313,10 @@ final class HotkeyManagerTests: XCTestCase {
         let trigger = await manager.collectTrigger(frontmostApp: frontmost)
 
         let result = try XCTUnwrap(trigger)
-        XCTAssertEqual(result.context.text, "monitored text")
+        let retrieved = try XCTUnwrap(result.context)
+        XCTAssertEqual(retrieved.text, "monitored text")
         XCTAssertEqual(result.canPaste, true)
-        XCTAssertEqual(result.context.selectionBounds, CGRect(x: 10, y: 10, width: 100, height: 20))
+        XCTAssertEqual(retrieved.selectionBounds, CGRect(x: 10, y: 10, width: 100, height: 20))
     }
 
     func testCollectTriggerIgnoresMismatchedMonitoredSelection() async throws {
@@ -336,7 +337,7 @@ final class HotkeyManagerTests: XCTestCase {
         let frontmost = MockFrontmostApp(bundleID: "com.apple.TextEdit")
         // Mismatched bundle IDs yield no monitored selection.
         let trigger = await manager.collectTrigger(frontmostApp: frontmost)
-        XCTAssertNotEqual(trigger?.context.text, "safari text")
+        XCTAssertNotEqual(trigger?.context?.text, "safari text")
     }
 
     func testResolveSynchronousTriggerReusesMonitoredSelection() {
@@ -647,10 +648,11 @@ final class HotkeyManagerTests: XCTestCase {
 
         let trigger = await manager.collectTrigger(frontmostApp: app)
         let resolved = try XCTUnwrap(trigger)
-        XCTAssertEqual(resolved.context.text, "Cached sample text")
-        XCTAssertEqual(resolved.context.html, "<p>Cached sample text</p>")
-        XCTAssertEqual(resolved.context.rtf, "{\\rtf1 Cached sample text}")
-        XCTAssertEqual(resolved.context.flavors, sampleFlavors)
+        let selection = try XCTUnwrap(resolved.context)
+        XCTAssertEqual(selection.text, "Cached sample text")
+        XCTAssertEqual(selection.html, "<p>Cached sample text</p>")
+        XCTAssertEqual(selection.rtf, "{\\rtf1 Cached sample text}")
+        XCTAssertEqual(selection.flavors, sampleFlavors)
     }
 
     func testResolveSynchronousTriggerPreservesCompletePayloadInCachedPath() throws {
@@ -711,10 +713,11 @@ final class HotkeyManagerTests: XCTestCase {
 
         let trigger = await manager.collectTrigger(frontmostApp: app)
         let resolved = try XCTUnwrap(trigger)
-        XCTAssertEqual(resolved.context.text, "Fresh text")
-        XCTAssertEqual(resolved.context.html, "<p>Fresh text</p>")
-        XCTAssertEqual(resolved.context.rtf, "{\\rtf1 Fresh text}")
-        XCTAssertEqual(resolved.context.flavors, sampleFlavors)
+        let selection = try XCTUnwrap(resolved.context)
+        XCTAssertEqual(selection.text, "Fresh text")
+        XCTAssertEqual(selection.html, "<p>Fresh text</p>")
+        XCTAssertEqual(selection.rtf, "{\\rtf1 Fresh text}")
+        XCTAssertEqual(selection.flavors, sampleFlavors)
     }
 
     func testCollectTriggerBlockedOnDisabledWebsiteEvenWithCachedSelection() async {

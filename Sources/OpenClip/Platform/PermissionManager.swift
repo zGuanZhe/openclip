@@ -69,6 +69,13 @@ public final class PermissionManager: ObservableObject {
         Task { @MainActor in
             if !Self.queryScreenRecording() {
                 await Self.resetScreenRecordingEntry()
+                // The consent prompt is a modal sheet on the asking app. A background agent
+                // (no Dock icon, never activated) is not foreground while it asks, so the
+                // system drops the prompt and the app never lands in the Screen Recording
+                // list at all. Make it the active app first and give activation a beat to
+                // land before requesting.
+                NSApp.activate(ignoringOtherApps: true)
+                try? await Task.sleep(nanoseconds: 300_000_000)
                 _ = CGRequestScreenCaptureAccess()
             }
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {

@@ -64,8 +64,23 @@ final class AIConversationBranchTests: XCTestCase {
     func testBranchRequestIncludesTheSelectedWordAsTheInstruction() {
         let base = AIConversation(original: "orig", steps: [.init(instruction: "explain this", result: "answer")])
         let request = base.branchRequest(selection: "广播域", stepIndex: 0, customGuidelines: nil)
-        XCTAssertEqual(request?.messages.last?.role, .user)
-        XCTAssertEqual(request?.messages.last?.content, "广播域")
+        let last = request?.messages.last
+        XCTAssertEqual(last?.role, .user)
+        XCTAssertTrue(last?.content.contains("<selected_term>\n广播域\n</selected_term>") == true,
+                      "the term is labelled so a model without chat-memory still knows what to explain")
+        XCTAssertTrue(last?.content.contains("as it is used in the answer above") == true,
+                      "the instruction ties the term to the answer's context instead of explaining it in the abstract")
+    }
+
+    func testBranchRequestPutsTheAnswerAndTheTermInOneMessage() {
+        let base = AIConversation(original: "orig", steps: [
+            .init(instruction: "explain this", result: "VLAN is a logical partition of a switch."),
+        ])
+        let request = base.branchRequest(selection: "广播域", stepIndex: 0, customGuidelines: nil)
+        let answer = request?.messages.first { $0.role == .assistant }?.content ?? ""
+        let term = request?.messages.last?.content ?? ""
+        XCTAssertTrue(answer.contains("VLAN is a logical partition"), "the answer the word came from travels with the request")
+        XCTAssertTrue(term.contains("广播域"))
     }
 
     func testBranchRequestIsNilWithoutSteps() {

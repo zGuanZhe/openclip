@@ -354,9 +354,41 @@ public final class HotkeyManager {
         }
 
         Task { @MainActor in
-            guard let trigger = await self.collectTrigger() else { return }
-            let context = ActionContext(selection: trigger.context, modifiers: [])
+            guard let trigger = await self.collectTrigger(),
+                  let selection = trigger.context else { return }
+            // An AI action reads the selection as its subject. When AX could not hand one over,
+            // the trigger falls back to the clipboard, which is usually some earlier copy and
+            // has nothing to do with what the user just selected. Asking the model about it
+            // explains the wrong text and looks like the feature is broken.
+            //
+            // Copy-only apps (Terminal, PDF viewers) always need that fallback, so the
+            // rejection is limited to a real read failure: there was a selection the reader
+            // could not reach, rather than an app that cannot expose one at all.
+            if ActionIdentity.isAIPreset(action),
+               selection.isClipboardFallback,
+               Self.isClipboardFallbackAReadFailure(trigger.retrievalStatus) {
+                popupController.showToast(
+                    StatusFeedback(
+                        message: String(localized: "Couldn't read the selection. Select the text first, then press the shortcut."),
+                        style: .info,
+                        symbolName: "text.cursor"
+                    ),
+                    at: NSEvent.mouseLocation
+                )
+                return
+            }
+            let context = ActionContext(selection: selection, modifiers: [])
             popupController.runBoundAction(action, with: context, pasteAvailable: trigger.canPaste)
+        }
+    }
+
+    /// A clipboard fallback is only trustworthy when the reader itself never got an answer.
+    /// `noSelection`/`copyBlocked` are the copy-only path's normal verdicts; a timeout or an
+    /// unreadable AX tree means there was a live selection the app refused to hand over.
+    static func isClipboardFallbackAReadFailure(_ status: SelectionReadStatus?) -> Bool {
+        switch status {
+        case .timedOut, .targetChanged, .busy: return true
+        default: return false
         }
     }
 
@@ -367,11 +399,10 @@ public final class HotkeyManager {
     internal func collectTrigger(
         frontmostApp: NSRunningApplication? = NSWorkspace.shared.frontmostApplication,
         allowsEmptyText: Bool = false, requestedPID: pid_t? = nil
-    ) async -> (context: SelectionContext, canPaste: Bool?)? {
+    ) async -> SelectionTriggerResponse? {
         let response = await collectTriggerResponse(frontmostApp: frontmostApp,
             allowsEmptyText: allowsEmptyText, requestedPID: requestedPID)
-        guard let context = response.context else { return nil }
-        return (context, response.canPaste)
+        return response.context == nil ? nil : response
     }
 
     internal func collectTriggerResponse(

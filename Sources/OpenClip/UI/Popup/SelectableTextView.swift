@@ -1,8 +1,10 @@
 // SelectableTextView.swift
 // OpenClip
 //
-// A result-card body that reports its text selection upward, so the card can offer
-// "explain this word" for the term the user picked inside an answer.
+// A card body that reports its text selection upward, so the card can offer "explain this
+// word" for the term the user picked inside an answer. SwiftUI `Text` and MarkdownUI never
+// report a selection, and the Accessibility selected-text probe returns nothing for this
+// app's own windows, so the body is a real `NSTextView`.
 import SwiftUI
 import AppKit
 
@@ -19,29 +21,8 @@ enum SelectedRangeTracker {
     }
 }
 
-/// Reads the text selected in this app's own window through Accessibility. SwiftUI
-/// `Text` and MarkdownUI expose no selection callback, but they do back the selection
-/// with an AX text range, so the same probe a selection-capture tool uses works here.
-enum InlineSelectionReader {
-    /// The selected text inside the app's own key window, or "" when nothing is selected
-    /// or the selected element is not this window's text.
-    static func selectedText() -> String {
-        let systemWide = AXUIElementCreateSystemWide()
-        var focused: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return "" }
-        let element = focused as! AXUIElement
-        var text: CFTypeRef?
-        if AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &text) == .success,
-           let selected = text as? String {
-            return selected
-        }
-        return ""
-    }
-}
-
-/// Reports the current selection of a read-only text view. Used where the card needs
-/// to know what the user picked without taking over the selection itself.
+/// Reports the current selection of a read-only text view. Used where the card needs to know
+/// what the user picked without taking over the selection itself.
 struct SelectableTextView: NSViewRepresentable {
     let text: String
     let fontSize: CGFloat
@@ -58,9 +39,9 @@ struct SelectableTextView: NSViewRepresentable {
         textView.textContainer?.widthTracksTextView = true
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
-        textView.font = .systemFont(ofSize: fontSize)
-        textView.string = text
         textView.delegate = context.coordinator
+        textView.string = text
+        textView.font = .systemFont(ofSize: fontSize)
         return textView
     }
 
