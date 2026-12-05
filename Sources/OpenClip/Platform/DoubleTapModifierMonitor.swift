@@ -234,6 +234,8 @@ internal final class DoubleTapModifierMonitor {
                     return
                 case .content:
                     break
+                case .ocrResult:
+                    return
                 }
             }
         }

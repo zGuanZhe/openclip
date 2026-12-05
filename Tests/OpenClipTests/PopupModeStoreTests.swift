@@ -26,4 +26,22 @@ final class PopupModeStoreTests: XCTestCase {
         XCTAssertTrue(payload.isError)
         XCTAssertEqual(payload.title, String(localized: "AI Tools"))
     }
+
+    func testOCRResultModePublishesRecognizedText() {
+        let store = PopupModeStore()
+        store.ocrResult = OCRResultPayload(text: "VLAN 是二层逻辑划分")
+        store.mode = .ocrResult
+        XCTAssertEqual(store.mode, PopupMode.ocrResult)
+        XCTAssertEqual(store.ocrResult?.text, "VLAN 是二层逻辑划分")
+    }
+
+    func testOCRResultDefaultsToNil() {
+        let store = PopupModeStore()
+        XCTAssertNil(store.ocrResult)
+    }
+
+    func testOCRResultPayloadKeepsItsText() {
+        let payload = OCRResultPayload(text: "VLAN 是二层逻辑划分")
+        XCTAssertEqual(payload.text, "VLAN 是二层逻辑划分")
+    }
 }

@@ -28,9 +28,9 @@ final class CaptureTextController {
     }
 
     /// Shared completion path: never copy empty, cancelled, or superseded recognition results.
-    /// Success is silent; the action bar is the feedback.
+    /// Success is silent; the OCR panel is the feedback.
     func deliverRecognizedText(_ text: String, isCurrent: @escaping @MainActor () -> Bool,
-                               showPopup: @MainActor () -> Void) async throws {
+                               showOCRResult: @MainActor (String) -> Void) async throws {
         try Task.checkCancellation()
         guard isCurrent(), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let autoCopy = settingsStore.get(.captureTextAutoCopy)
@@ -40,7 +40,7 @@ final class CaptureTextController {
         }
         try Task.checkCancellation()
         guard isCurrent() else { return }
-        showPopup()
+        showOCRResult(text)
     }
 
     var isCapturing: Bool { requestID != nil }
@@ -132,9 +132,8 @@ final class CaptureTextController {
                 guard let self else { return false }
                 return self.requestID == id && self.isSourceAppStillActive
                     && HotkeyManager.triggerAllowed(frontmost: self.sourceApp)
-            }) {
-                self.popupController?.previousFrontmostApp = self.sourceApp
-                self.popupController?.show(for: context, pasteAvailable: false)
+            }) { recognized in
+                self.popupController?.showOCRResult(recognized, for: context)
             }
         } catch is CancellationError {
             return

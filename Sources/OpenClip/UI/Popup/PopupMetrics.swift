@@ -105,6 +105,10 @@ public enum PopupMetrics {
     public static let aiCardMaxWidth: CGFloat = 360
     public static let aiCardMinHeight: CGFloat = 200
     public static let aiCardMaxHeight: CGFloat = 280
+    /// OCR result panel: wider than an AI card so a captured paragraph reads without
+    /// wrapping every other word, and capped so a long block scrolls instead of growing.
+    public static let ocrCardWidth: CGFloat = 380
+    public static let ocrCardMaxTextHeight: CGFloat = 220
     /// Default body height for typed visual results (color) so they open with room to grow.
     public static let typedCardNaturalHeight: CGFloat = 260
     /// Color card: swatch bounds and fixed hex line metrics.

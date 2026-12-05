@@ -20,10 +20,14 @@ public struct AIConversation: Equatable, Sendable {
     public struct Step: Equatable, Sendable {
         public let instruction: String
         public let result: String
+        /// Index of the step this one was asked from (an "explain this word" branch).
+        /// nil for a linear follow-up, which continues the conversation in order.
+        public let parentID: Int?
 
-        public init(instruction: String, result: String) {
+        public init(instruction: String, result: String, parentID: Int? = nil) {
             self.instruction = instruction
             self.result = result
+            self.parentID = parentID
         }
     }
 
@@ -47,6 +51,47 @@ public struct AIConversation: Equatable, Sendable {
         var copy = self
         copy.steps.append(Step(instruction: instruction, result: result))
         return copy
+    }
+
+    /// Appends a branch asked from `parentIndex` (0-based). An out-of-range parent
+    /// appends nothing, so a stale index can't silently attach to the wrong step.
+    public func appendBranch(instruction: String, result: String, parentIndex: Int) -> AIConversation {
+        guard steps.indices.contains(parentIndex) else { return self }
+        var copy = self
+        copy.steps.append(Step(instruction: instruction, result: result, parentID: parentIndex))
+        return copy
+    }
+
+    /// Steps from the root down to `index`. A branch follows `parentID`; a linear step
+    /// continues from the step before it, so its path is the linear prefix ending there
+    /// and unrelated later follow-ups never enter it.
+    public func pathToStep(at index: Int) -> [Step] {
+        guard steps.indices.contains(index) else { return [] }
+        var chain: [Step] = []
+        var cursor: Int? = index
+        while let i = cursor, steps.indices.contains(i) {
+            chain.append(steps[i])
+            cursor = steps[i].parentID ?? (i > 0 ? i - 1 : nil)
+        }
+        return chain.reversed()
+    }
+
+    /// Builds the request for "explain this word in your answer": the path down to
+    /// `stepIndex`, then the selected word as the instruction. A sibling follow-up
+    /// asked after that step is not part of the branch and stays out.
+    func branchRequest(selection: String, stepIndex: Int, customGuidelines: String?) -> (system: String, messages: [AIChatMessage])? {
+        guard let task = steps.first?.instruction else { return nil }
+        let path = pathToStep(at: stepIndex)
+        guard let last = path.last else { return nil }
+        let system = AIRequestSupport.followUpSystemPrompt(for: task, customGuidelines: customGuidelines)
+        var messages: [AIChatMessage] = []
+        messages.append(.init(role: .user, content: AIRequestSupport.userContent(for: original)))
+        for step in path.dropLast() {
+            messages.append(.init(role: .assistant, content: "<result>\n\(step.result)\n</result>"))
+        }
+        messages.append(.init(role: .assistant, content: "<result>\n\(last.result)\n</result>"))
+        messages.append(.init(role: .user, content: selection))
+        return (system, messages)
     }
 
     /// Current instruction first, then history labelled as already applied so it is not redone.

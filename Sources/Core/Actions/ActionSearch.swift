@@ -13,6 +13,7 @@ public enum PopupMode: Sendable, Equatable {
     case actions
     case search
     case content
+    case ocrResult
 }
 
 /// One searchable catalog entry. `title` is the display title, `keywords` adds searchable text

@@ -45,6 +45,13 @@ public final class CloudAPIProvider: AIProvider {
         return stream(systemPrompt: request.system, messages: request.messages)
     }
 
+    public func processStream(branching conversation: AIConversation, selection: String, stepIndex: Int) -> AsyncThrowingStream<String, Error> {
+        guard let request = conversation.branchRequest(selection: selection, stepIndex: stepIndex, customGuidelines: customGuidelines) else {
+            return processStream(prompt: selection, text: conversation.original)
+        }
+        return stream(systemPrompt: request.system, messages: request.messages)
+    }
+
     private func stream(systemPrompt systemInstruction: String, messages: [AIChatMessage]) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             guard !apiKey.isEmpty else {

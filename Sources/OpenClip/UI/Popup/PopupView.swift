@@ -71,6 +71,10 @@ public struct PopupView: View {
     public let onCancelFollowUp: (@MainActor () -> Void)?
     /// Steps the card to an earlier (-1) or later (+1) result of the session.
     public let onStepVersion: (@MainActor (Int) -> Void)?
+    /// Answers "explain this word" for a term selected inside the card's answer.
+    public let onExplainSelection: (@MainActor (String, Int) -> Void)?
+    /// Runs translate or explain on text recognized from a screen region.
+    public let onOCRResultAction: (@MainActor (OCRResultModel.Outcome, String) -> Void)?
     /// Click intent captured at mouse-down, so ⇧-click can force copy.
     public let onClickIntent: @MainActor () -> ActionResultDelivery.ClickIntent
     /// Shows the hover tooltip in the controller's screen-space window, placed via TooltipPlacer so it escapes panel clipping.
@@ -190,6 +194,8 @@ public struct PopupView: View {
         onFollowUp: (@MainActor (String) -> Void)? = nil,
         onCancelFollowUp: (@MainActor () -> Void)? = nil,
         onStepVersion: (@MainActor (Int) -> Void)? = nil,
+        onOCRResultAction: (@MainActor (OCRResultModel.Outcome, String) -> Void)? = nil,
+        onExplainSelection: (@MainActor (String, Int) -> Void)? = nil,
         onClickIntent: @escaping @MainActor () -> ActionResultDelivery.ClickIntent = { .primary },
         onShowTooltip: (@MainActor (String, CGRect, String, Bool) -> Void)? = nil,
         onHideTooltip: (@MainActor () -> Void)? = nil
@@ -236,6 +242,8 @@ public struct PopupView: View {
         self.onFollowUp = onFollowUp
         self.onCancelFollowUp = onCancelFollowUp
         self.onStepVersion = onStepVersion
+        self.onOCRResultAction = onOCRResultAction
+        self.onExplainSelection = onExplainSelection
         self.onClickIntent = onClickIntent
         self.onShowTooltip = onShowTooltip
         self.onHideTooltip = onHideTooltip
@@ -470,10 +478,26 @@ public struct PopupView: View {
     private var barContent: some View {
         if modeStore.mode == .content {
             resultCard
+        } else if modeStore.mode == .ocrResult {
+            ocrResultCard
         } else if modeStore.mode == .search {
             searchCard
         } else {
             mainBarStyled
+        }
+    }
+
+    /// OCR panel: the recognized text and its three actions, in place of the bar.
+    @ViewBuilder
+    private var ocrResultCard: some View {
+        if let payload = modeStore.ocrResult {
+            OCRResultView(
+                text: payload.text,
+                scale: scale,
+                onCopy: { onCardEffect(.copy($0)) },
+                onRun: { outcome, text in onOCRResultAction?(outcome, text) },
+                onClose: { onExitContent() }
+            )
         }
     }
 
@@ -516,7 +540,9 @@ public struct PopupView: View {
                 onPin: { onPinCard?() },
                 onFollowUp: onFollowUp.map { run in { instruction in run(instruction) } },
                 onCancelFollowUp: onCancelFollowUp,
-                onStepVersion: onStepVersion
+                onStepVersion: onStepVersion,
+                onExplainSelection: onExplainSelection,
+                stepIndex: payload.versionIndex
             )
             .environment(\.colorScheme, effectiveColorScheme)
             .environment(\.popupEffectiveTheme, effectiveTheme)

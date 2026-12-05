@@ -469,6 +469,12 @@ public class PopupWindowController {
             onStepVersion: { [weak self] delta in
                 self?.stepVersion(delta)
             },
+            onOCRResultAction: { [weak self] outcome, text in
+                self?.runOCRResultAction(outcome, text: text)
+            },
+            onExplainSelection: { [weak self] term, stepIndex in
+                self?.runExplainSelection(term, stepIndex: stepIndex)
+            },
             onClickIntent: { [weak self] in self?.pendingClickIntent ?? .primary },
             onShowTooltip: { [weak self] text, localFrame, theme, isDark in
                 self?.presentTooltip(text: text, localFrame: localFrame, effectiveTheme: theme, isDark: isDark)
@@ -942,7 +948,7 @@ public class PopupWindowController {
     private var resizableSurface: ResizableSurface? {
         switch modeStore.mode {
         case .content: return .card
-        case .search, .actions: return nil
+        case .search, .actions, .ocrResult: return nil
         }
     }
 
@@ -1199,6 +1205,7 @@ public class PopupWindowController {
         tooltipController.hide()
         currentActions = nil
         modeStore.resultCard = nil
+        modeStore.ocrResult = nil
         modeStore.resultCardSize = nil
         modeStore.isSurfaceUserSized = false
         modeStore.canPaste = nil
@@ -2191,6 +2198,70 @@ public class PopupWindowController {
         activeStreamingTask = task
     }
 
+    /// Runs "explain this word" on a term selected inside the card's answer. The
+    /// answer streams into a nested branch rather than replacing the card, so the
+    /// original answer stays readable while the term is explained beneath it.
+    func runExplainSelection(_ selection: String, stepIndex: Int) {
+        let branchText = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !branchText.isEmpty,
+              SelectedRangeTracker.shouldOfferExplain(selection: branchText, in: ""),
+              let card = modeStore.resultCard, !card.isStreaming, !card.isError else { return }
+        let conversation = cardConversation ?? AIConversation(original: card.original ?? card.text, steps: [])
+        let provider = AIServiceManager.shared.provider(forPresetID: activeAIPresetID)
+        let session = aiSessionID
+        let parentIndex = stepIndex
+
+        modeStore.resultCard = ResultCardPayload(
+            text: card.text,
+            isError: false,
+            title: card.title,
+            icon: card.icon,
+            isStreaming: false,
+            original: card.original,
+            canFollowUp: card.canFollowUp,
+            presentation: card.presentation,
+            versionIndex: card.versionIndex,
+            versionCount: card.versionCount,
+            branches: card.branches + [BranchPayload(instruction: branchText, text: "", isStreaming: true)]
+        )
+
+        let task = Task { @MainActor in
+            @MainActor func stillCurrent() -> Bool {
+                !Task.isCancelled && session == self.aiSessionID && self.modeStore.mode == .content
+            }
+            @MainActor func apply(text: String, streaming: Bool, conversation: AIConversation?) {
+                guard var current = self.modeStore.resultCard, !current.branches.isEmpty else { return }
+                var branches = current.branches
+                branches[branches.count - 1] = branches[branches.count - 1].completed(with: text)
+                if let conversation { self.cardConversation = conversation }
+                current = ResultCardPayload(
+                    text: current.text, isError: current.isError, title: current.title, icon: current.icon,
+                    isStreaming: current.isStreaming, original: current.original,
+                    canFollowUp: current.canFollowUp, presentation: current.presentation,
+                    versionIndex: current.versionIndex, versionCount: current.versionCount,
+                    branches: branches
+                )
+                self.modeStore.resultCard = current
+            }
+            do {
+                var accumulated = ""
+                for try await chunk in provider.processStream(branching: conversation, selection: branchText, stepIndex: parentIndex) {
+                    guard stillCurrent() else { return }
+                    accumulated += chunk
+                    apply(text: AIRequestSupport.extractResultText(accumulated), streaming: true, conversation: nil)
+                }
+                guard stillCurrent() else { return }
+                let finalResponse = AIRequestSupport.extractResultText(accumulated)
+                apply(text: finalResponse,
+                      streaming: false,
+                      conversation: conversation.appendBranch(instruction: branchText, result: finalResponse, parentIndex: parentIndex))
+            } catch {
+                Log.ai.error("Explain-selection failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        activeStreamingTask = task
+    }
+
     /// Runs a follow-up instruction on the card's current text. The card re-streams in place and diffs against the text it ran on.
     func runFollowUp(_ instruction: String) {
         guard let card = modeStore.resultCard, !card.isStreaming, !card.isError, currentActionContext != nil else { return }
@@ -2365,6 +2436,36 @@ public class PopupWindowController {
             if let found = findResultCardKeyCatcher(in: subview) { return found }
         }
         return nil
+    }
+
+    /// Shows the OCR panel for text recognized from a screen region. The panel keeps
+    /// the source app so Copy can still be delivered there when the user picks a button.
+    public func showOCRResult(_ text: String, for context: SelectionContext) {
+        guard let panel else { return }
+        modeStore.resultCard = nil
+        modeStore.ocrResult = OCRResultPayload(text: text)
+        previousFrontmostApp = NSRunningApplication(processIdentifier: context.sourceApp.processIdentifier ?? -1)
+            ?? NSWorkspace.shared.frontmostApplication
+        panel.allowsKey = true
+        panel.makeKeyAndOrderFront(nil)
+        modeStore.mode = .ocrResult
+        fitPanelToContent()
+    }
+
+    /// Runs translate or explain on the recognized OCR text, through the same preset
+    /// path a text selection uses. The recognized text replaces the selection.
+    func runOCRResultAction(_ outcome: OCRResultModel.Outcome, text: String) {
+        let presetID = outcome == .translate ? "translate" : "explain"
+        guard let preset = AIServiceManager.shared.preset(forActionID: presetID) else {
+            Log.ai.error("No built-in preset for OCR outcome \(String(describing: outcome), privacy: .public)")
+            return
+        }
+        modeStore.ocrResult = nil
+        modeStore.mode = .actions
+        runAIPreset(prompt: AIServiceManager.shared.promptForPreset(preset),
+                    title: preset.title,
+                    presetID: preset.id,
+                    inputText: text)
     }
 
     func runAIPreset(prompt: String, title: String, presetID: String? = nil, loadingMessage: String? = nil, inputText: String? = nil, onGeneratedTitle: ((String) -> Void)? = nil) {

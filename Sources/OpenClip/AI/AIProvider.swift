@@ -82,12 +82,24 @@ public protocol AIProvider {
     func processStream(prompt: String, text: String) -> AsyncThrowingStream<String, Error>
     /// Applies a follow-up `instruction` to the session's latest result. `currentText` is what the card shows.
     func processStream(refining conversation: AIConversation, instruction: String, currentText: String) -> AsyncThrowingStream<String, Error>
+    /// Answers "explain this word" for `selection`, asked from `stepIndex`, with only that
+    /// branch's history as context.
+    func processStream(branching conversation: AIConversation, selection: String, stepIndex: Int) -> AsyncThrowingStream<String, Error>
 }
 
 extension AIProvider {
     /// Providers without native multi-turn support fold the history into the task text.
     public func processStream(refining conversation: AIConversation, instruction: String, currentText: String) -> AsyncThrowingStream<String, Error> {
         processStream(prompt: conversation.followUpTask(current: instruction), text: currentText)
+    }
+
+    /// Providers without native multi-turn support fold the branch into a single task
+    /// prompt against the answer the word was picked from.
+    public func processStream(branching conversation: AIConversation, selection: String, stepIndex: Int) -> AsyncThrowingStream<String, Error> {
+        let path = conversation.pathToStep(at: stepIndex)
+        let source = path.last?.result ?? conversation.original
+        let prompt = "Explain the selected term in the answer below, in the same language as the answer. Selected term: \(selection)"
+        return processStream(prompt: prompt, text: source)
     }
 
     public func process(prompt: String, text: String) async throws -> String {

@@ -74,6 +74,10 @@ public struct ResultCardView: View {
     public let onCancelFollowUp: (@MainActor () -> Void)?
     /// Steps to an earlier (-1) or later (+1) result. nil hides the switcher.
     public let onStepVersion: (@MainActor (Int) -> Void)?
+    /// Answers "explain this word" for `(term, stepIndex)`. nil hides the affordance.
+    public let onExplainSelection: (@MainActor (String, Int) -> Void)?
+    /// Index of the answer currently shown, so a branch attaches to the right step.
+    public let stepIndex: Int?
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.popupEffectiveTheme) private var environmentEffectiveTheme
@@ -91,6 +95,8 @@ public struct ResultCardView: View {
     @FocusState private var isCardFocused: Bool
     @FocusState private var isFollowUpFocused: Bool
     @State private var followUp = ""
+    /// Text the user selected inside the answer; non-nil offers "explain this word".
+    @State private var selectedTerm: String?
     @State private var isChevronHovered = false
     @State private var isCloseHovered = false
     @State private var isDiffHovered = false
@@ -138,7 +144,9 @@ public struct ResultCardView: View {
         onPin: @escaping @MainActor () -> Void = {},
         onFollowUp: (@MainActor (String) -> Void)? = nil,
         onCancelFollowUp: (@MainActor () -> Void)? = nil,
-        onStepVersion: (@MainActor (Int) -> Void)? = nil
+        onStepVersion: (@MainActor (Int) -> Void)? = nil,
+        onExplainSelection: (@MainActor (String, Int) -> Void)? = nil,
+        stepIndex: Int? = nil
     ) {
         self.payload = payload
         self.canPaste = canPaste
@@ -157,6 +165,8 @@ public struct ResultCardView: View {
         self.onFollowUp = onFollowUp
         self.onCancelFollowUp = onCancelFollowUp
         self.onStepVersion = onStepVersion
+        self.onExplainSelection = onExplainSelection
+        self.stepIndex = stepIndex
     }
 
     /// Esc while a follow-up streams cancels it and keeps the card; otherwise it dismisses.
@@ -826,15 +836,27 @@ public struct ResultCardView: View {
                     .frame(maxWidth: .infinity)
             } else {
                 ScrollView {
-                    bodyText
-                        .font(.system(size: 13.5 * scale, weight: .regular))
-                        .lineSpacing(3.5 * scale)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .textSelection(.enabled)
-                        .padding(.horizontal, horizontalTextInset)
-                        .padding(.vertical, 8 * scale)
-                        .draggable(payload.text)
+                    VStack(alignment: .leading, spacing: 10 * scale) {
+                        bodyText
+                        branchesSection
+                    }
+                    .font(.system(size: 13.5 * scale, weight: .regular))
+                    .lineSpacing(3.5 * scale)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .padding(.horizontal, horizontalTextInset)
+                    .padding(.vertical, 8 * scale)
+                    .draggable(payload.text)
+                    .simultaneousGesture(
+                        // Markdown and plain text both back their selection with an AX text
+                        // range, so a mouse-up is the moment to read what was just selected.
+                        DragGesture(minimumDistance: 0).onEnded { _ in readInlineSelection() }
+                    )
+                    .overlay(alignment: .topTrailing) {
+                        if let term = selectedTerm {
+                            explainButton(for: term)
+                        }
+                    }
                 }
             }
         }
@@ -869,9 +891,39 @@ public struct ResultCardView: View {
                     }
                 }
         } else {
-            Text(payload.text)
+            SelectableTextView(text: payload.text,
+                               fontSize: 13.5 * scale,
+                               onSelectionChange: { term in
+                                   selectedTerm = SelectedRangeTracker.shouldOfferExplain(selection: term, in: payload.text) ? term : nil
+                               })
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundColor(payload.isError ? Color.red : (payload.isRefining ? Color.primary.opacity(0.55) : Color.primary))
         }
+    }
+
+    /// Reads what the user just selected and offers "explain" for it when it is a term.
+    private func readInlineSelection() {
+        let selected = InlineSelectionReader.selectedText()
+        selectedTerm = SelectedRangeTracker.shouldOfferExplain(selection: selected, in: payload.text) ? selected : nil
+    }
+
+    /// The "explain this word" affordance, shown while a term is selected in the answer.
+    /// It sits at the card's top edge so it never covers the words being read.
+    private func explainButton(for term: String) -> some View {
+        Button {
+            onExplainSelection?(term, max(0, (stepIndex ?? 1) - 1))
+            selectedTerm = nil
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "text.magnifyingglass").imageScale(.small)
+                Text(String(localized: "Explain")).font(.system(size: 11 * scale, weight: .medium))
+            }
+            .padding(.horizontal, 8 * scale)
+            .padding(.vertical, 3 * scale)
+            .background(.regularMaterial, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(6 * scale)
     }
 
     /// AI answers render as Markdown once settled; an explicit presentation overrides detection.
@@ -885,6 +937,45 @@ public struct ResultCardView: View {
             return false
         case nil:
             return payload.canFollowUp && MarkdownPresence.isMarkdown(payload.text)
+        }
+    }
+
+    /// "Explain this word" answers, each nested under a rule and asked from the word
+    /// the user picked in the answer above.
+    @ViewBuilder
+    private var branchesSection: some View {
+        if !payload.branches.isEmpty {
+            VStack(alignment: .leading, spacing: 8 * scale) {
+                ForEach(Array(payload.branches.enumerated()), id: \.offset) { _, branch in
+                    branchBlock(branch)
+                }
+            }
+        }
+    }
+
+    private func branchBlock(_ branch: BranchPayload) -> some View {
+        VStack(alignment: .leading, spacing: 3 * scale) {
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.turn.down.right")
+                    .imageScale(.small)
+                    .foregroundStyle(.secondary)
+                Text(branch.instruction)
+                    .font(.system(size: 11.5 * scale, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            if branch.text.isEmpty && branch.isStreaming {
+                ProgressView().controlSize(.mini)
+            } else {
+                Text(branch.text)
+                    .font(.system(size: 12.5 * scale))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.leading, 10 * scale)
+        .overlay(alignment: .leading) {
+            Rectangle()
+                .fill(Color.secondary.opacity(0.35))
+                .frame(width: 1)
         }
     }
 
