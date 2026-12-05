@@ -145,6 +145,77 @@ final class CaptureTextController {
         }
     }
 
+    /// Capture for ⌥C: recognize the region and put the text straight on the clipboard, with no
+    /// panel. This is "识别文字并复制到粘贴板" — the OCR result panel is for ⌥S, which translates.
+    func captureAndCopyToClipboard(sourceApp: NSRunningApplication? = NSWorkspace.shared.frontmostApplication) {
+        if requestID != nil {
+            cancel()
+            return
+        }
+        guard HotkeyManager.triggerAllowed(frontmost: sourceApp) else {
+            showFailure(Self.blockedMessage(for: sourceApp))
+            return
+        }
+        guard CGPreflightScreenCaptureAccess() else {
+            PermissionManager.shared.requestScreenRecordingPermission()
+            showFailure(String(localized: "Allow Screen Recording for OpenClip in System Settings, then reopen OpenClip."))
+            return
+        }
+        guard !NSScreen.screens.isEmpty else {
+            showFailure(String(localized: "Could not capture this screen. Check Screen Recording access in System Settings."))
+            return
+        }
+
+        let id = UUID()
+        requestID = id
+        self.sourceApp = sourceApp
+        HotkeyManager.shared.enableCaptureCancellation()
+        popupController?.hide(reason: "captureText")
+        VisionTextRecognizer.shared.warmUpIfStale()
+
+        selectionTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                if self.requestID == id {
+                    self.popupController?.hideCaptureProgress()
+                    self.requestID = nil
+                    self.selectionTask = nil
+                    self.removeActivationObserver()
+                    HotkeyManager.shared.disableCaptureCancellation()
+                }
+            }
+            do {
+                guard let selection = try await self.selector.select() else { return }
+                try Task.checkCancellation()
+                guard self.requestID == id else { return }
+                let text = try await VisionTextRecognizer.recognize(selection.image)
+                try Task.checkCancellation()
+                guard self.requestID == id else { return }
+                guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    self.showFailure(String(localized: "No text found"))
+                    return
+                }
+                guard try await self.resultHandler.copyText(text, isCurrent: { [weak self] in self?.requestID == id }) else { return }
+                ActionSoundPolicy.play(owner: nil, result: .copy(text))
+                self.popupController?.showToast(
+                    StatusFeedback(
+                        message: String(localized: "Copied the recognized text"),
+                        style: .success,
+                        symbolName: "doc.on.doc"
+                    ),
+                    at: selection.releasePoint
+                )
+            } catch is CancellationError {
+                return
+            } catch {
+                guard self.requestID == id else { return }
+                let error = error as NSError
+                Log.selection.error("Capture-to-clipboard failed: \(error.domain, privacy: .public) code=\(error.code, privacy: .public)")
+                self.showFailure(CaptureFailure(error).message)
+            }
+        }
+    }
+
     func cancel() {
         if requestID != nil { popupController?.hideCaptureProgress() }
         requestID = nil

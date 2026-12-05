@@ -25,6 +25,9 @@ public class PopupWindowController {
     private var currentContext: SelectionContext?
     public var sourceAppBundleID: String? { currentContext?.sourceApp.bundleIdentifier }
     var currentActionContext: ActionContext?
+    /// Input of the AI preset currently streaming; the result card's original when the run was
+    /// not tied to `currentActionContext` (e.g. Space-explain on a passage).
+    private var lastAIPresetInputText: String?
     private var cardAbove = false
     /// Popup display mode (actions bar ↔ search palette ↔ result card), observed by PopupView.
     public let modeStore = PopupModeStore()
@@ -842,7 +845,11 @@ public class PopupWindowController {
             toastController.hide()
         }
         modeStore.isProcessingAI = isStreaming
-        let original = overrideOriginal ? originalText : currentActionContext?.selection.text
+        // An AI preset run on a context that is not the current selection (Space-explain with a
+        // surrounding passage was not: `currentActionContext` is nil on that path) still needs to
+        // show what was explained. The run's own input is the truthful original.
+        let selectionOriginal = currentActionContext?.selection.text
+        let original = overrideOriginal ? originalText : ((selectionOriginal?.isEmpty == false) ? selectionOriginal : lastAIPresetInputText)
         // The selection the action ran on rides along so the card can diff input → output.
         modeStore.resultCard = ResultCardPayload(
             text: text,
@@ -1262,6 +1269,7 @@ public class PopupWindowController {
         removeMonitors()
         currentContext = nil
         currentActionContext = nil
+        lastAIPresetInputText = nil
         hoveredAction = nil
         hoveredBarTargetID = nil
         hoveredBarSlotIndex = nil
@@ -2450,6 +2458,40 @@ public class PopupWindowController {
         return nil
     }
 
+    /// Runs an AI preset directly against `context`, the path the Space-double-tap explain uses.
+    /// Shows the action bar briefly so the result card has a session to attach to, then streams.
+    /// `surrounding` is the passage the selection sits in; it is appended to the prompt so the
+    /// explanation is grounded in the surrounding text, without the model treating it as the term.
+    public func runAIPresetDirectly(presetID: String, context: SelectionContext, surrounding: String? = nil) {
+        guard AIServiceManager.shared.isAIEnabled,
+              let preset = AIServiceManager.shared.preset(forActionID: AIAction(presetID: presetID, title: "").id),
+              preset.isEnabled else { return }
+        let selectionContext = Self.anchoredContext(context.with(
+            pasteTargetAvailable: PasteAvailability.effective(policy: context.appPolicy, probe: modeStore.canPaste)
+        ))
+        var prompt = AIServiceManager.shared.promptForPreset(preset)
+        prompt = Self.explainPrompt(base: prompt, surrounding: surrounding)
+        show(for: selectionContext, pasteAvailable: selectionContext.pasteTargetAvailable)
+        runAIPreset(prompt: prompt,
+                    title: preset.title,
+                    presetID: preset.id,
+                    inputText: selectionContext.text)
+    }
+
+    /// Appends the passage the selection sits in to the preset prompt. The selected text itself is
+    /// sent separately as the `<text>` block; this block only narrows what "here" means.
+    static func explainPrompt(base: String, surrounding: String?) -> String {
+        guard let surrounding, !surrounding.isEmpty else { return base }
+        return base + """
+
+
+            <surrounding_passage>
+            \(surrounding)
+            </surrounding_passage>
+            The selected text is highlighted inside that passage. Explain it as it is used there.
+            """
+    }
+
     /// Shows the OCR panel for text recognized from a screen region. The panel keeps
     /// the source app so Copy can still be delivered there when the user picks a button.
     /// The panel only exists once a session has opened it, and capture never goes through
@@ -2564,6 +2606,7 @@ public class PopupWindowController {
         let selectionText = inputText ?? selection.text
         let originalForCard = inputText != nil ? (inputText!.isEmpty ? nil : inputText) : nil
         let overrideOriginal = inputText != nil
+        self.lastAIPresetInputText = inputText
         let anchorFrame = panel?.frame ?? lastPopupFrame
         let targetCanPaste = PasteAvailability.effective(policy: selection.appPolicy, probe: modeStore.canPaste)
 

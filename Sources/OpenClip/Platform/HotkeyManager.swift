@@ -10,7 +10,10 @@ import Core
 
 extension KeyboardShortcuts.Name {
     public static let togglePopup = Self("togglePopup", initial: .init(.c, modifiers: [.command, .option]))
-    public static let captureText = Self("captureText", initial: .init(.o, modifiers: [.command, .option]))
+    /// ⌥S. Capture a region, recognize text, and open the OCR panel (copy / translate / explain).
+    public static let captureText = Self("captureText", initial: .init(.s, modifiers: [.option]))
+    /// ⌥C. Capture a region, recognize text, and copy it straight to the clipboard, no panel.
+    public static let captureTextToClipboard = Self("captureTextToClipboard", initial: .init(.c, modifiers: [.option]))
     static let cancelCaptureText = Self("cancelCaptureText", initial: .init(.escape))
 
     static func actionHotkey(_ actionID: String) -> Self {
@@ -102,6 +105,9 @@ public final class HotkeyManager {
         }
         KeyboardShortcuts.onKeyDown(for: .captureText) { [weak self] in
             MainActor.assumeIsolated { self?.captureTextController?.toggleCapture() }
+        }
+        KeyboardShortcuts.onKeyDown(for: .captureTextToClipboard) { [weak self] in
+            MainActor.assumeIsolated { self?.captureTextController?.captureAndCopyToClipboard() }
         }
         KeyboardShortcuts.onKeyDown(for: .cancelCaptureText) { [weak self] in
             MainActor.assumeIsolated {
