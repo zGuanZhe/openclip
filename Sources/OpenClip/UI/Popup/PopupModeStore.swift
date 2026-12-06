@@ -57,24 +57,6 @@ public struct OCRResultPayload: Sendable, Equatable {
     }
 }
 
-/// One "explain this word" answer nested under a card's main answer. It keeps the
-/// word it was asked from so the sub-block can show what the user picked.
-public struct BranchPayload: Sendable, Equatable {
-    public let instruction: String
-    public let text: String
-    public let isStreaming: Bool
-
-    public init(instruction: String, text: String, isStreaming: Bool) {
-        self.instruction = instruction
-        self.text = text
-        self.isStreaming = isStreaming
-    }
-
-    public func completed(with text: String) -> BranchPayload {
-        BranchPayload(instruction: instruction, text: text, isStreaming: false)
-    }
-}
-
 /// Payload for the native result card. `original` is the input text, kept for the character diff;
 /// nil when there is nothing to compare.
 public struct ResultCardPayload: Sendable, Equatable {
@@ -96,11 +78,9 @@ public struct ResultCardPayload: Sendable, Equatable {
     /// Position among the session's results (1-based) and how many exist, for the undo/redo switcher.
     public let versionIndex: Int
     public let versionCount: Int
-    /// "Explain this word" answers nested under the main answer, oldest first.
-    public let branches: [BranchPayload]
 
     /// Builds the card content, including an optional native file.
-    public init(text: String, isError: Bool, title: String = String(localized: "AI Tools"), icon: ActionIcon? = nil, isStreaming: Bool = false, original: String? = nil, isRefining: Bool = false, canFollowUp: Bool = true, presentation: ResultPresentation? = nil, file: FileOutputPayload? = nil, color: InlineColor? = nil, versionIndex: Int = 1, versionCount: Int = 1, branches: [BranchPayload] = []) {
+    public init(text: String, isError: Bool, title: String = String(localized: "AI Tools"), icon: ActionIcon? = nil, isStreaming: Bool = false, original: String? = nil, isRefining: Bool = false, canFollowUp: Bool = true, presentation: ResultPresentation? = nil, file: FileOutputPayload? = nil, color: InlineColor? = nil, versionIndex: Int = 1, versionCount: Int = 1) {
         self.text = text
         self.isError = isError
         self.title = title
@@ -114,7 +94,6 @@ public struct ResultCardPayload: Sendable, Equatable {
         self.color = color
         self.versionIndex = versionIndex
         self.versionCount = versionCount
-        self.branches = branches
     }
 }
 

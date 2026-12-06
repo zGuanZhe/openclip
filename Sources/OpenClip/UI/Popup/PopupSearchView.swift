@@ -862,15 +862,16 @@ public struct PopupSearchView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
+            let isHovered = hoveredFooterButton == id
             HStack(spacing: 4 * windowScale) {
                 if !title.isEmpty {
                     Text(title)
                         .font(.system(size: 11.5 * textScale, weight: isAccent ? .semibold : .medium))
-                        .foregroundColor(isAccent ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
+                        .foregroundColor(isHovered ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
                 }
                 Text(shortcut)
                     .font(.system(size: 11 * textScale, weight: .semibold, design: .rounded))
-                    .foregroundColor(isAccent ? .white.opacity(0.95) : PopupThemeModel.restSecondary(for: effectiveTheme))
+                    .foregroundColor(isHovered ? .white.opacity(0.95) : PopupThemeModel.restSecondary(for: effectiveTheme))
             }
             .padding(.horizontal, (title.isEmpty ? 8 : 12) * windowScale)
             .padding(.vertical, 5 * windowScale)

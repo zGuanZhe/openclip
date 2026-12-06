@@ -75,7 +75,7 @@ extension View {
     }
 }
 
-/// A lightweight, native-styled tooltip bubble, rendered by TooltipPanelController in its own
+/// A tooltip bubble in the popup's glass style, rendered by TooltipPanelController in its own
 /// screen-space window (TooltipPanel) so it is never clipped by the bar panels.
 struct PopupTooltipView: View {
     let text: String
@@ -83,37 +83,20 @@ struct PopupTooltipView: View {
     var isDark: Bool = true
     var maxWidth: CGFloat? = nil
 
-    private var textColor: Color {
-        isDark ? Color.white.opacity(0.92) : Color.black.opacity(0.85)
-    }
-
-    private var backgroundColor: Color {
-        isDark ? Color(red: 0.12, green: 0.12, blue: 0.12).opacity(0.95) : Color.white.opacity(0.95)
-    }
-
-    private var borderColor: Color {
-        isDark ? Color.white.opacity(0.15) : Color.black.opacity(0.12)
-    }
+    private var colorScheme: ColorScheme { isDark ? .dark : .light }
 
     var body: some View {
         Text(text)
             .font(.system(size: 11, weight: .medium))
-            .foregroundColor(textColor)
+            .foregroundColor(PopupThemeModel.restForeground(for: effectiveTheme))
             .lineLimit(1)
             .truncationMode(.tail)
             .frame(maxWidth: maxWidth)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(backgroundColor)
-                    .shadow(color: Color.black.opacity(0.20), radius: 3, x: 0, y: 1.5)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .stroke(borderColor, lineWidth: 0.5)
-            )
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .popupCardChrome(cornerRadius: 8, effectiveTheme: effectiveTheme, colorScheme: colorScheme)
             .fixedSize(horizontal: true, vertical: true)
             .allowsHitTesting(false)
+            .environment(\.colorScheme, colorScheme)
     }
 }

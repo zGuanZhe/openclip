@@ -301,6 +301,8 @@ final class FileOutputTests: XCTestCase {
         guard case .file(let payload) = result else {
             return XCTFail("Expected .file result")
         }
+        // The mapper writes into the real outputs directory; leave nothing behind.
+        defer { try? FileManager.default.removeItem(at: payload.url) }
         XCTAssertEqual(payload.displayName, "traversal.txt")
         XCTAssertEqual(payload.url.deletingLastPathComponent().standardizedFileURL.path, Constants.outputsDirectory.standardizedFileURL.path)
         XCTAssertFalse(payload.url.path.contains(".."))

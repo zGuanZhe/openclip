@@ -1,9 +1,9 @@
 // OCRResultView.swift
 // OpenClip
 //
-// The panel shown after a screen-region capture: the recognized text, then Copy,
-// Translate and Explain. Copy is a plain clipboard write; Translate and Explain run
-// the same actions a text selection would, with the recognized text as the target.
+// The panel shown after a screen-region capture: the recognized text, then Copy, Translate and
+// Explain. Copy is a plain clipboard write; Translate and Explain run the same actions a text
+// selection would, with the recognized text as the target.
 import SwiftUI
 import Core
 
@@ -47,14 +47,24 @@ public struct OCRResultModel {
     }
 }
 
-/// Recognized text with the three follow-up actions. Rendered in place of the
-/// action bar, in `PopupMode.ocrResult`.
+/// Recognized text with the three follow-up actions. One card, in the same chrome as the bar: the
+/// text on top, and a full-width row of actions along the bottom, each with the bar's hover pill.
+/// Rendered in place of the bar, in `PopupMode.ocrResult`.
 struct OCRResultView: View {
     let text: String
     let scale: CGFloat
+    let effectiveTheme: String
+    let colorScheme: ColorScheme
     let onCopy: @MainActor (String) -> Void
     let onRun: @MainActor (OCRResultModel.Outcome, String) -> Void
     let onClose: @MainActor () -> Void
+
+    @Namespace private var hoverNamespace
+    @State private var hoveredItem: OCRItem?
+
+    private enum OCRItem: Hashable {
+        case copy, translate, explain, close
+    }
 
     private var model: OCRResultModel {
         OCRResultModel(text: text,
@@ -62,71 +72,110 @@ struct OCRResultView: View {
                        onRun: { onRun($0, $1) })
     }
 
+    private var cornerRadius: CGFloat { PopupMetrics.popupCornerRadius * scale }
+    private var actionRowHeight: CGFloat { PopupMetrics.ocrActionRowHeight * scale }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-            Divider().opacity(0.4)
-            textBody
-            Divider().opacity(0.4)
-            actions
+            textBlock
+            Divider()
+                .opacity(0.5)
+            actionRow
         }
         .frame(width: PopupMetrics.ocrCardWidth * scale)
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .popupCardChrome(cornerRadius: cornerRadius, effectiveTheme: effectiveTheme, colorScheme: colorScheme)
+        .environment(\.colorScheme, colorScheme)
     }
 
-    private var header: some View {
-        HStack(spacing: 6) {
+    /// The captured words, with the capture glyph on the left and a close button in the corner.
+    private var textBlock: some View {
+        HStack(alignment: .top, spacing: 6 * scale) {
             Image(systemName: "text.viewfinder")
-                .imageScale(.small)
-                .foregroundStyle(.secondary)
-            Text(String(localized: "Recognized Text"))
-                .font(.system(size: 12 * scale, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 0)
+                .font(.system(size: 13 * scale, weight: .regular))
+                .foregroundColor(PopupThemeModel.restSecondary(for: effectiveTheme))
+                .padding(.top, 2 * scale)
+
+            ScrollView {
+                Text(text)
+                    .font(.system(size: 13 * scale, weight: .regular))
+                    .foregroundColor(PopupThemeModel.restForeground(for: effectiveTheme))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: PopupMetrics.ocrCardMaxTextHeight * scale)
+            .scrollContentBackground(.hidden)
+
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .imageScale(.small)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 10 * scale, weight: .bold))
+                    .foregroundColor(hoveredItem == .close
+                        ? .white
+                        : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.6))
+                    .frame(width: 20 * scale, height: 20 * scale)
+                    .popupBarHighlight(
+                        hoveredItem == .close ? PopupThemeModel.barHoverFill : .clear,
+                        scale: scale,
+                        isHovered: hoveredItem == .close,
+                        namespace: hoverNamespace
+                    )
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .help(String(localized: "Close"))
-        }
-        .padding(.horizontal, 12 * scale)
-        .padding(.vertical, 9 * scale)
-    }
-
-    private var textBody: some View {
-        ScrollView {
-            Text(text)
-                .font(.system(size: 13 * scale))
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12 * scale)
-                .padding(.vertical, 10 * scale)
-        }
-        .frame(maxHeight: PopupMetrics.ocrCardMaxTextHeight * scale)
-    }
-
-    private var actions: some View {
-        HStack(spacing: 8 * scale) {
-            actionButton(String(localized: "Copy"), icon: "doc.on.doc") { model.copy() }
-            actionButton(String(localized: "Translate"), icon: "character.bubble") { model.translate() }
-            actionButton(String(localized: "Explain"), icon: "lightbulb") { model.explain() }
+            .accessibilityLabel(String(localized: "Close"))
+            .onHover { hovering in
+                if hovering { hoveredItem = .close } else if hoveredItem == .close { hoveredItem = nil }
+            }
         }
         .padding(.horizontal, 12 * scale)
         .padding(.vertical, 10 * scale)
+    }
+
+    /// The three actions as one full-width row: equal columns, icon over title, bar hover pill.
+    private var actionRow: some View {
+        HStack(spacing: 2 * scale) {
+            barButton(.copy, systemImage: "doc.on.doc", label: String(localized: "Copy")) { model.copy() }
+            barButton(.translate, systemImage: "character.bubble", label: String(localized: "Translate")) { model.translate() }
+            barButton(.explain, systemImage: "lightbulb", label: String(localized: "Explain")) { model.explain() }
+        }
+        .padding(.horizontal, 6 * scale)
+        .padding(.vertical, 4 * scale)
         .disabled(!model.hasUsableText)
     }
 
-    private func actionButton(_ title: String, icon: String, action: @escaping @MainActor () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: icon).imageScale(.small)
-                Text(title).font(.system(size: 12 * scale))
+    /// One action: icon over title, the bar's hover pill, and an equal share of the row.
+    private func barButton(
+        _ item: OCRItem,
+        systemImage: String,
+        label: String,
+        action: @escaping @MainActor () -> Void
+    ) -> some View {
+        let isHovered = hoveredItem == item
+        return Button(action: action) {
+            VStack(spacing: 2 * scale) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 13 * scale, weight: .regular))
+                Text(label)
+                    .font(.system(size: 11 * scale, weight: .regular))
+                    .lineLimit(1)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6 * scale)
+            .foregroundColor(isHovered ? .white : PopupThemeModel.restForeground(for: effectiveTheme))
+            .frame(maxWidth: .infinity, minHeight: actionRowHeight)
+            .padding(.horizontal, 4 * scale)
+            .popupBarHighlight(
+                isHovered ? PopupThemeModel.barHoverFill : .clear,
+                scale: scale,
+                isText: true,
+                isHovered: isHovered,
+                namespace: hoverNamespace
+            )
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .onHover { hovering in
+            if hovering { hoveredItem = item } else if hoveredItem == item { hoveredItem = nil }
+        }
     }
 }

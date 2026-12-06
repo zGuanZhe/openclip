@@ -258,6 +258,17 @@ final class AIProviderTests: XCTestCase {
         XCTAssertEqual(AIRequestSupport.extractTitleText("<title>In progress title..."), nil)
     }
 
+    /// The fast path returns untagged text as-is, so a plain answer that happens to contain
+    /// markup-looking text or leading whitespace must still come out exactly as it does through
+    /// the tag scan.
+    func testUntaggedTextIsReturnedUnchanged() {
+        XCTAssertEqual(AIRequestSupport.extractResultText("  VLAN 是二层逻辑划分。\n"), "VLAN 是二层逻辑划分。")
+        XCTAssertEqual(AIRequestSupport.extractResultText("a < b and c > d"), "a < b and c > d")
+        XCTAssertEqual(AIRequestSupport.extractResultText("1 < 2"), "1 < 2")
+        XCTAssertNil(AIRequestSupport.extractTitleText("no tags here at all"))
+        XCTAssertNil(AIRequestSupport.extractTitleText("a < b"))
+    }
+
     func testTitleSanitization() {
         XCTAssertEqual(AIRequestSupport.extractTitleText("<title>  \"Clean Title\"  </title>"), "Clean Title")
         XCTAssertEqual(AIRequestSupport.extractTitleText("<title>«French Translator»</title>"), "French Translator")

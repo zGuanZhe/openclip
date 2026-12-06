@@ -20,7 +20,6 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     internal var settingsMenuItem: NSMenuItem?
     internal var actionsMenuItem: NSMenuItem?
     internal var resumeItem: NSMenuItem?
-    internal var toggleEnabledItem: NSMenuItem?
     internal var disableAppItem: NSMenuItem?
     internal var disableAppSeparatorItem: NSMenuItem?
     internal var siteRulesItem: NSMenuItem?
@@ -135,18 +134,6 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.addItem(resume)
         self.resumeItem = resume
         
-        let isEnabled = settingsStore.get(.isAppEnabled)
-
-        let toggleItem = NSMenuItem(
-            title: String(localized: "Appear Automatically"),
-            action: #selector(toggleEnabled),
-            keyEquivalent: ""
-        )
-        toggleItem.target = self
-        toggleItem.state = isEnabled ? .on : .off
-        menu.addItem(toggleItem)
-        self.toggleEnabledItem = toggleItem
-
         let disableApp = NSMenuItem(
             title: String(localized: "Disable in App"),
             action: #selector(toggleCurrentAppDisabled),
@@ -246,7 +233,7 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.addItem(quitItem)
         
         statusItem?.menu = menu
-        updateStatusIcon(isEnabled: isEnabled)
+        updateStatusIcon()
     }
 
     private func updateUpdateMenuItem(version: String?) {
@@ -289,14 +276,6 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
             item.preferVisibleImage()
         }
         return item
-    }
-
-    @objc internal func toggleEnabled() {
-        let current = settingsStore.get(.isAppEnabled)
-        let newStatus = !current
-        settingsStore.set(.isAppEnabled, value: newStatus)
-        updateStatusItem(isEnabled: newStatus)
-        notificationCenter.post(name: .openClipEnabledStateChanged, object: newStatus)
     }
 
 
@@ -401,9 +380,6 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     internal func updateRootMenuDynamicItems() {
-        let isEnabled = settingsStore.get(.isAppEnabled)
-        toggleEnabledItem?.state = isEnabled ? .on : .off
-
         let pauseUntil = settingsStore.get(.pauseUntilTimestamp)
         let isPaused = pauseUntil > Date().timeIntervalSince1970
         if isPaused {
@@ -435,7 +411,7 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         }
 
         updateSiteRulesItems(for: frontApp)
-        updateStatusIcon(isEnabled: isEnabled)
+        updateStatusIcon()
     }
 
     private func updateSiteRulesItems(for app: NSRunningApplication?) {
@@ -581,7 +557,7 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         pauseTask?.cancel()
         pauseTask = nil
         settingsStore.set(.pauseUntilTimestamp, value: 0.0)
-        updateStatusItem(isEnabled: settingsStore.get(.isAppEnabled))
+        updateStatusItem()
         notificationCenter.post(name: .openClipEnabledStateChanged, object: nil)
     }
 
@@ -596,7 +572,7 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
             guard let self, !Task.isCancelled else { return }
             self.settingsStore.set(.pauseUntilTimestamp, value: 0.0)
             self.pauseTask = nil
-            self.updateStatusItem(isEnabled: self.settingsStore.get(.isAppEnabled))
+            self.updateStatusItem()
             self.notificationCenter.post(name: .openClipEnabledStateChanged, object: nil)
         }
     }
@@ -605,7 +581,7 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let target = Date().timeIntervalSince1970 + seconds
         settingsStore.set(.pauseUntilTimestamp, value: target)
         schedulePauseTask(seconds: seconds)
-        updateStatusItem(isEnabled: settingsStore.get(.isAppEnabled))
+        updateStatusItem()
         notificationCenter.post(name: .openClipEnabledStateChanged, object: nil)
     }
 
@@ -687,8 +663,7 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
     
     @objc private func handleStateChanged(_ notification: Notification) {
-        let isEnabled = (notification.object as? Bool) ?? settingsStore.get(.isAppEnabled)
-        updateStatusItem(isEnabled: isEnabled)
+        updateStatusItem()
     }
 
     @objc private func handleMenuBarVisibilityChanged(_ notification: Notification) {
@@ -711,9 +686,8 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         showPreferences()
     }
     
-    public func updateStatusItem(isEnabled: Bool) {
-        toggleEnabledItem?.state = isEnabled ? .on : .off
-        updateStatusIcon(isEnabled: isEnabled)
+    public func updateStatusItem() {
+        updateStatusIcon()
     }
 
     /// Screen frame of the status item button; nil while it is hidden or has not joined a window.
@@ -724,23 +698,18 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         return frame
     }
     
-    private func updateStatusIcon(isEnabled: Bool) {
+    private func updateStatusIcon() {
         let isPaused = settingsStore.get(.pauseUntilTimestamp) > Date().timeIntervalSince1970
-        let effectiveEnabled = isEnabled && !isPaused
         if let button = statusItem?.button {
             button.image = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "paperclip", accessibilityDescription: "OpenClip")
             button.image?.isTemplate = true
             button.title = ""
             button.imagePosition = .imageOnly
             button.toolTip = "OpenClip"
-            button.alphaValue = effectiveEnabled ? 1.0 : 0.45
+            button.alphaValue = isPaused ? 0.45 : 1.0
             // Don't convey enabled state by alpha alone (accessibility).
             button.setAccessibilityLabel("OpenClip")
-            if isPaused {
-                button.setAccessibilityValue(String(localized: "OpenClip is paused"))
-            } else {
-                button.setAccessibilityValue(isEnabled ? String(localized: "Appear Automatically is on") : String(localized: "Appear Automatically is off"))
-            }
+            button.setAccessibilityValue(isPaused ? String(localized: "OpenClip is paused") : String(localized: "OpenClip is active"))
         }
     }
 
@@ -752,7 +721,6 @@ class StatusBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         } else if let statusItem {
             NSStatusBar.system.removeStatusItem(statusItem)
             self.statusItem = nil
-            toggleEnabledItem = nil
             resumeItem = nil
             disableAppItem = nil
             disableAppSeparatorItem = nil

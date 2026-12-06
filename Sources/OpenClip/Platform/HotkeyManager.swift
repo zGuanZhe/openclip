@@ -354,38 +354,69 @@ public final class HotkeyManager {
             action, disabledActionIDs: disabledIDs, disabledPackages: disabledPackages
         ) else { return }
 
+        // A follow-up card opened beside the answer is its own window with its own answer, so the
+        // controller reads the term from whichever card holds the keyboard (see
+        // `explainSelectionInPopup`). A press there with nothing selected still explains the
+        // selection behind the popup.
         if popupController.isVisible, let context = popupController.currentActionContext {
+            // A term picked out of the popup's own answer gets explained in a card beside it.
+            // The window stays up, so the answer being read is never lost to the new question.
+            if ActionIdentity.isAIPreset(action), Self.isExplainAction(action) {
+                popupController.explainSelectionInPopup(action: action, context: context)
+                return
+            }
             popupController.runBoundAction(action, with: context)
             return
         }
 
         Task { @MainActor in
-            guard let trigger = await self.collectTrigger(),
-                  let selection = trigger.context else { return }
-            // An AI action reads the selection as its subject. When AX could not hand one over,
-            // the trigger falls back to the clipboard, which is usually some earlier copy and
-            // has nothing to do with what the user just selected. Asking the model about it
-            // explains the wrong text and looks like the feature is broken.
-            //
-            // Copy-only apps (Terminal, PDF viewers) always need that fallback, so the
-            // rejection is limited to a real read failure: there was a selection the reader
-            // could not reach, rather than an app that cannot expose one at all.
-            if ActionIdentity.isAIPreset(action),
-               selection.isClipboardFallback,
-               Self.isClipboardFallbackAReadFailure(trigger.retrievalStatus) {
-                popupController.showToast(
-                    StatusFeedback(
-                        message: String(localized: "Couldn't read the selection. Select the text first, then press the shortcut."),
-                        style: .info,
-                        symbolName: "text.cursor"
-                    ),
-                    at: NSEvent.mouseLocation
-                )
-                return
-            }
-            let context = ActionContext(selection: selection, modifiers: [])
-            popupController.runBoundAction(action, with: context, pasteAvailable: trigger.canPaste)
+            await self.runExplainOnSelection(action)
         }
+    }
+
+    /// The ordinary path: reads the selection from the app behind the popup and runs `action` on it.
+    private func runExplainOnSelection(_ action: any Action) async {
+        guard let popupController else { return }
+        guard let trigger = await collectTrigger(),
+              let selection = trigger.context else { return }
+        let surrounding = await surroundingPassage(for: action, selection: selection)
+        // An AI action reads the selection as its subject. When AX could not hand one over,
+        // the trigger falls back to the clipboard, which is usually some earlier copy and
+        // has nothing to do with what the user just selected. Asking the model about it
+        // explains the wrong text and looks like the feature is broken.
+        //
+        // Copy-only apps (Terminal, PDF viewers) always need that fallback, so the
+        // rejection is limited to a real read failure: there was a selection the reader
+        // could not reach, rather than an app that cannot expose one at all.
+        if ActionIdentity.isAIPreset(action),
+           selection.isClipboardFallback,
+           Self.isClipboardFallbackAReadFailure(trigger.retrievalStatus) {
+            popupController.showToast(
+                StatusFeedback(
+                    message: String(localized: "Couldn't read the selection. Select the text first, then press the shortcut."),
+                    style: .info,
+                    symbolName: "text.cursor"
+                ),
+                at: NSEvent.mouseLocation
+            )
+            return
+        }
+        let context = ActionContext(selection: selection, modifiers: [])
+        popupController.runBoundAction(action, with: context, pasteAvailable: trigger.canPaste, surrounding: surrounding)
+    }
+
+    /// The passage the selection sits in, so an explanation is grounded in the surrounding text.
+    /// Only an explanation reads it: a translation must see the selection alone.
+    private func surroundingPassage(for action: any Action, selection: SelectionContext) async -> String? {
+        guard Self.isExplainAction(action),
+              !selection.isClipboardFallback,
+              let pid = selection.sourceApp.processIdentifier else { return nil }
+        return await SelectionContextReader().surroundingText(for: selection.text, in: pid)
+    }
+
+    /// The built-in explain preset, which is the only action that reads the passage around a term.
+    static func isExplainAction(_ action: any Action) -> Bool {
+        action.id == AIAction(presetID: "explain", title: "").id
     }
 
     /// A clipboard fallback is only trustworthy when the reader itself never got an answer.

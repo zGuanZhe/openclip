@@ -67,18 +67,4 @@ final class OCRResultViewTests: XCTestCase {
         XCTAssertTrue(SelectedRangeTracker.shouldOfferExplain(selection: atLimit, in: atLimit))
     }
 
-    // MARK: - BranchPayload
-
-    func testBranchPayloadStartsStreamingAndKeepsItsInstruction() {
-        let branch = BranchPayload(instruction: "广播域", text: "", isStreaming: true)
-        XCTAssertTrue(branch.isStreaming)
-        XCTAssertEqual(branch.instruction, "广播域")
-    }
-
-    func testBranchPayloadBecomesStaticWhenStreamingEnds() {
-        var branch = BranchPayload(instruction: "广播域", text: "", isStreaming: true)
-        branch = branch.completed(with: "Broadcast domain is ...")
-        XCTAssertFalse(branch.isStreaming)
-        XCTAssertEqual(branch.text, "Broadcast domain is ...")
-    }
 }

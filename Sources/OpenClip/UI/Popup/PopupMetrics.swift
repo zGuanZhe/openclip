@@ -45,14 +45,15 @@ public enum PopupMetrics {
     public static let inlineEvaluationTimeout: TimeInterval = 0.90
     /// Maximum width (pt at 1.0 scale) for the trailing inline accessory in the search palette.
     public static let inlineSearchAccessoryMaxWidth: CGFloat = 120.0
+    /// Every popup surface (bar, cards, palette, toast) shares the bar's radius so they read as one family.
     public static let popupCornerRadius: CGFloat = 14.0
-    public static let cardCornerRadius: CGFloat = 22.0
+    public static let cardCornerRadius: CGFloat = popupCornerRadius
     /// Corner radius for the action-search palette results card.
-    public static let searchCornerRadius: CGFloat = 16.0
+    public static let searchCornerRadius: CGFloat = popupCornerRadius
     public static let searchRowCornerRadius: CGFloat = 9.0
-    /// Shared radius for footer controls in the search palette and result card.
+    /// Shared radius for controls inside a card or palette; matches the bar's hover pill.
     public static let footerButtonCornerRadius: CGFloat = 10.0
-    public static let toastCornerRadius: CGFloat = 14.0
+    public static let toastCornerRadius: CGFloat = popupCornerRadius
     /// Maximum character length displayed in floating toast bubbles before truncating with an ellipsis.
     public static let toastMaxCharacterLength: Int = 40
     public static let toastAnchorGap: CGFloat = 8.0
@@ -105,10 +106,11 @@ public enum PopupMetrics {
     public static let aiCardMaxWidth: CGFloat = 360
     public static let aiCardMinHeight: CGFloat = 200
     public static let aiCardMaxHeight: CGFloat = 280
-    /// OCR result panel: wider than an AI card so a captured paragraph reads without
-    /// wrapping every other word, and capped so a long block scrolls instead of growing.
-    public static let ocrCardWidth: CGFloat = 380
-    public static let ocrCardMaxTextHeight: CGFloat = 220
+    /// OCR panel: one card holding the recognized text over a row of actions, wide enough for a
+    /// captured sentence and capped so a long block scrolls instead of growing into a full card.
+    public static let ocrCardWidth: CGFloat = 320
+    public static let ocrCardMaxTextHeight: CGFloat = 110
+    public static let ocrActionRowHeight: CGFloat = 38
     /// Default body height for typed visual results (color) so they open with room to grow.
     public static let typedCardNaturalHeight: CGFloat = 260
     /// Color card: swatch bounds and fixed hex line metrics.

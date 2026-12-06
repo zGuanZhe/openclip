@@ -494,6 +494,8 @@ public struct PopupView: View {
             OCRResultView(
                 text: payload.text,
                 scale: scale,
+                effectiveTheme: effectiveTheme,
+                colorScheme: effectiveColorScheme,
                 onCopy: { onCardEffect(.copy($0)) },
                 onRun: { outcome, text in onOCRResultAction?(outcome, text) },
                 onClose: { onExitContent() }

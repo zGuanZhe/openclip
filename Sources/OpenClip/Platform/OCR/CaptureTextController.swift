@@ -27,19 +27,12 @@ final class CaptureTextController {
         self.resultHandler = resultHandler
     }
 
-    /// Shared completion path: never copy empty, cancelled, or superseded recognition results.
-    /// Success is silent; the OCR panel is the feedback.
+    /// Shared completion path: never show empty, cancelled, or superseded recognition results.
+    /// The OCR panel is the feedback; copying is the user's choice there (or ⌥C for clipboard-only).
     func deliverRecognizedText(_ text: String, isCurrent: @escaping @MainActor () -> Bool,
                                showOCRResult: @MainActor (String) -> Void) async throws {
         try Task.checkCancellation()
         guard isCurrent(), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        let autoCopy = settingsStore.get(.captureTextAutoCopy)
-        if autoCopy {
-            guard try await resultHandler.copyText(text, isCurrent: isCurrent) else { return }
-            ActionSoundPolicy.play(owner: nil, result: .copy(text))
-        }
-        try Task.checkCancellation()
-        guard isCurrent() else { return }
         showOCRResult(text)
     }
 

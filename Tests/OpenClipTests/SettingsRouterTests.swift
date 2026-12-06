@@ -133,12 +133,12 @@ final class SettingsRouterTests: XCTestCase {
         XCTAssertEqual(SettingsPage.appearance.staticTitle, "Customize")
         XCTAssertTrue(SettingsPage.appearance.searchKeywords.contains("suggestions"))
         XCTAssertTrue(SettingsPage.appearance.searchKeywords.contains("suggestion position"))
-        XCTAssertTrue(SettingsPage.general.searchKeywords.contains("popup bar"))
-        XCTAssertTrue(SettingsPage.general.searchKeywords.contains("double-tap"))
-        XCTAssertTrue(SettingsPage.general.searchKeywords.contains("modifier"))
-        XCTAssertEqual(GeneralSearchTarget.all.count, 14)
-        XCTAssertTrue(GeneralSearchTarget.all.contains(GeneralSearchTarget.doubleTapModifier))
+        XCTAssertTrue(SettingsPage.general.searchKeywords.contains("hotkey"))
+        XCTAssertEqual(GeneralSearchTarget.all.count, 11)
+        XCTAssertTrue(GeneralSearchTarget.all.contains(GeneralSearchTarget.captureText))
+        XCTAssertTrue(GeneralSearchTarget.all.contains(GeneralSearchTarget.captureTextToClipboard))
         XCTAssertTrue(GeneralSearchTarget.all.contains(GeneralSearchTarget.browser))
+        XCTAssertFalse(GeneralSearchTarget.all.contains { $0.contains("doubleTap") })
     }
 
     func testShowingTheCurrentPathAgainRecordsNothing() {
@@ -329,13 +329,13 @@ final class SettingsRouterTests: XCTestCase {
         XCTAssertEqual(generalControl.target, .generalControl(id: "general.accessibilityAccess"))
         XCTAssertEqual(Set(GeneralSearchTarget.all).count, GeneralSearchTarget.all.count)
 
-        let doubleTapControl = PreferencesSearchEntry.generalControl(
-            id: GeneralSearchTarget.doubleTapModifier,
-            title: "Double-Tap Modifier",
-            aliases: ["Double-Tap Modifier"]
+        let captureControl = PreferencesSearchEntry.generalControl(
+            id: GeneralSearchTarget.captureTextToClipboard,
+            title: "Capture Text to Clipboard",
+            aliases: ["OCR"]
         )
-        let doubleTapResults = PreferencesSearch.results(in: [doubleTapControl], query: "double tap")
-        XCTAssertEqual(doubleTapResults.map(\.target), [.generalControl(id: GeneralSearchTarget.doubleTapModifier)])
+        let captureResults = PreferencesSearch.results(in: [captureControl], query: "ocr")
+        XCTAssertEqual(captureResults.map(\.target), [.generalControl(id: GeneralSearchTarget.captureTextToClipboard)])
     }
 
     func testTheSidebarListsWhatShippedBeforeWhatWasInstalled() {

@@ -25,9 +25,6 @@ public class PopupWindowController {
     private var currentContext: SelectionContext?
     public var sourceAppBundleID: String? { currentContext?.sourceApp.bundleIdentifier }
     var currentActionContext: ActionContext?
-    /// Input of the AI preset currently streaming; the result card's original when the run was
-    /// not tied to `currentActionContext` (e.g. Space-explain on a passage).
-    private var lastAIPresetInputText: String?
     private var cardAbove = false
     /// Popup display mode (actions bar ↔ search palette ↔ result card), observed by PopupView.
     public let modeStore = PopupModeStore()
@@ -139,6 +136,10 @@ public class PopupWindowController {
 
     /// The standalone floating panel hosting group sub-actions and AI tool presets.
     public let subBarController: SubBarPanelController
+
+    /// Cards opened for a term selected inside an answer. Each stands on its own beside the card
+    /// it came from, so reading the explanation never costs the original answer.
+    let explainWindows = ExplainWindowController()
 
     /// Screen-space tooltip surface shared with the sub-bar controller; sits above both bar panels to escape clipping.
     public let tooltipController: TooltipPanelController
@@ -616,7 +617,7 @@ public class PopupWindowController {
         logPresentation("occlusion-changed")
     }
 
-    public var isVisible: Bool { (panel?.isVisible == true) || (currentContext != nil) }
+    public var isVisible: Bool { (panel?.isVisible == true) || (currentContext != nil) || explainWindows.isShowing }
 
     /// Starts a session without creating AppKit window monitors or ordering windows on screen.
     func startTestSession(for context: SelectionContext, pasteAvailable: Bool? = nil, initialMode: PopupMode = .actions) {
@@ -743,6 +744,24 @@ public class PopupWindowController {
         PopupMetrics.scaleMultiplier(for: settingsStore.get(SettingKey.popupScale))
     }
 
+    /// The popup's resolved theme tokens, shared with cards opened beside it so they match.
+    private var currentEffectiveTheme: String {
+        let systemIsDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let appearance = settingsStore.get(SettingKey.popupThemeColor)
+        if PopupThemeModel.category(fromStored: settingsStore.get(SettingKey.popupTheme)) == .glass {
+            return "glass"
+        }
+        return PopupThemeModel.classicToken(appearance: appearance, systemIsDark: systemIsDark)
+    }
+
+    private var currentEffectiveColorScheme: ColorScheme {
+        let systemIsDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return PopupThemeModel.effectiveScheme(
+            appearance: settingsStore.get(SettingKey.popupThemeColor),
+            systemIsDark: systemIsDark
+        )
+    }
+
     /// The hosting view grows the panel after the run-loop turn; nudge it back on screen once that growth lands (two retries, as in showResultCard).
     private func scheduleKeepPanelOnScreen() {
         DispatchQueue.main.async { [weak self] in self?.keepPanelOnScreen() }
@@ -849,7 +868,7 @@ public class PopupWindowController {
         // surrounding passage was not: `currentActionContext` is nil on that path) still needs to
         // show what was explained. The run's own input is the truthful original.
         let selectionOriginal = currentActionContext?.selection.text
-        let original = overrideOriginal ? originalText : ((selectionOriginal?.isEmpty == false) ? selectionOriginal : lastAIPresetInputText)
+        let original = overrideOriginal ? originalText : selectionOriginal
         // The selection the action ran on rides along so the card can diff input → output.
         modeStore.resultCard = ResultCardPayload(
             text: text,
@@ -863,10 +882,7 @@ public class PopupWindowController {
             file: file,
             color: color,
             versionIndex: versionIndex,
-            versionCount: versionCount,
-            // A follow-up streams the main answer in place; the branches already answered from
-            // it belong to this card and must survive every re-render of it.
-            branches: modeStore.resultCard?.branches ?? []
+            versionCount: versionCount
         )
         if !isStreaming {
             // A settled card takes keyboard focus without requiring a click. The follow-up field
@@ -1269,7 +1285,6 @@ public class PopupWindowController {
         removeMonitors()
         currentContext = nil
         currentActionContext = nil
-        lastAIPresetInputText = nil
         hoveredAction = nil
         hoveredBarTargetID = nil
         hoveredBarSlotIndex = nil
@@ -1280,6 +1295,9 @@ public class PopupWindowController {
         isMenuTracking = false
         PopupHoverState.shared.location = nil
         SubBarHoverState.shared.location = nil
+        // Follow-up cards stand on their own, but they explain text from this session; ending the
+        // session takes them with it rather than leaving an answer about nothing on screen.
+        explainWindows.hideAll()
     }
 
     /// Cancels any in-flight background tasks (loading actions and AI streaming) and hides the toast.
@@ -1451,10 +1469,11 @@ public class PopupWindowController {
             // Content test, not frame test: clicks in the shadow ring count as outside clicks.
             let inMain = isOverPanelContent(clickLoc)
             let inSub = subBarController.isShowing && subBarController.isOverContent(clickLoc)
+            let inExplain = explainWindows.contains(windowAt: clickLoc)
             // Capture ⇧ at click time: the button runs on mouse-up and must deliver a copy when ⇧ is held.
             let isShift = event.modifierFlags.contains(.shift)
             pendingClickIntent = isShift ? .secondary : .primary
-            if !inMain && !inSub && !cardIsModal {
+            if !inMain && !inSub && !inExplain && !cardIsModal {
                 // A third press belongs to the same gesture that just opened the word popup.
                 // Keep it up; the paragraph result replaces its content when the button is
                 // released. A fresh click sequence starts at clickCount 1 and still dismisses.
@@ -1472,7 +1491,8 @@ public class PopupWindowController {
             let clickLoc = NSEvent.mouseLocation
             let inMain = isOverPanelContent(clickLoc)
             let inSub = subBarController.isShowing && subBarController.isOverContent(clickLoc)
-            if inMain || inSub {
+            let inExplain = explainWindows.contains(windowAt: clickLoc)
+            if inMain || inSub || inExplain {
                 pendingClickIntent = .secondary
                 isRightClickInProgress = true
             } else {
@@ -1749,8 +1769,11 @@ public class PopupWindowController {
 
     @objc private func windowDidResignKey(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === panel else { return }
-        // A key panel (search or content) resigns key when another window is clicked. Dismiss unless modal.
-        if !cardIsModal {
+        // A key panel (search or content) resigns key when another window is clicked. Dismiss unless
+        // modal. A follow-up card taking the keyboard is not a click away: the user is reading the
+        // answer and asking about a word in it. Leaving the app is handled by the deactivation
+        // notifications, so this only has to tell our own windows apart.
+        if !cardIsModal && !explainWindows.isShowing {
             hide()
         }
     }
@@ -2215,68 +2238,86 @@ public class PopupWindowController {
         activeStreamingTask = task
     }
 
-    /// Runs "explain this word" on a term selected inside the card's answer. The
-    /// answer streams into a nested branch rather than replacing the card, so the
-    /// original answer stays readable while the term is explained beneath it.
+    /// Runs "explain this word" on a term selected inside the card's answer. The explanation opens
+    /// in its own card beside this one: the answer being read stays where it is, and each card is
+    /// dismissed on its own.
     func runExplainSelection(_ selection: String, stepIndex: Int) {
-        let branchText = selection.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !branchText.isEmpty,
-              SelectedRangeTracker.shouldOfferExplain(selection: branchText, in: ""),
-              let card = modeStore.resultCard, !card.isStreaming, !card.isError else { return }
+        let term = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty,
+              SelectedRangeTracker.shouldOfferExplain(selection: term, in: ""),
+              let card = modeStore.resultCard, !card.isStreaming, !card.isError,
+              let anchor = panel?.frame else { return }
         let conversation = cardConversation ?? AIConversation(original: card.original ?? card.text, steps: [])
-        let provider = AIServiceManager.shared.provider(forPresetID: activeAIPresetID)
-        let session = aiSessionID
-        let parentIndex = stepIndex
-
-        modeStore.resultCard = ResultCardPayload(
-            text: card.text,
-            isError: false,
-            title: card.title,
-            icon: card.icon,
-            isStreaming: false,
-            original: card.original,
-            canFollowUp: card.canFollowUp,
-            presentation: card.presentation,
-            versionIndex: card.versionIndex,
-            versionCount: card.versionCount,
-            branches: card.branches + [BranchPayload(instruction: branchText, text: "", isStreaming: true)]
+        explainWindows.show(
+            ExplainRequest(
+                term: term,
+                surrounding: card.text,
+                conversation: conversation,
+                stepIndex: stepIndex,
+                presetID: activeAIPresetID
+            ),
+            beside: anchor,
+            scale: currentPopupScale,
+            effectiveTheme: currentEffectiveTheme,
+            colorScheme: currentEffectiveColorScheme
         )
+    }
 
-        let task = Task { @MainActor in
-            @MainActor func stillCurrent() -> Bool {
-                !Task.isCancelled && session == self.aiSessionID && self.modeStore.mode == .content
+    /// The explain hotkey pressed while a card is up: the term the user selected inside the popup
+    /// itself wins over whatever the app behind it has selected. With nothing selected there, the
+    /// press is the ordinary "explain the selection" and runs against the card's own context.
+    func explainSelectionInPopup(action: any Action, context: ActionContext) {
+        // A card opened by "explain this word" holds the keyboard while the user reads it, so the
+        // term picked there belongs to that card's answer, not to the one it was opened from.
+        // This runs before the main card is consulted: the follow-up card may outlive it.
+        if let keyCard = explainWindows.keyWindow, let keyPanel = keyCard.panel {
+            let keyCardAtPress = keyCard
+            let keyWindow = keyPanel
+            Task { @MainActor in
+                let term = await PopupSelectionReader().selectedText(in: keyWindow)
+                if let term, keyCardAtPress.chainFromSelection(term) { return }
+                self.runBoundAction(action, with: context)
             }
-            @MainActor func apply(text: String, streaming: Bool, conversation: AIConversation?) {
-                guard var current = self.modeStore.resultCard, !current.branches.isEmpty else { return }
-                var branches = current.branches
-                branches[branches.count - 1] = branches[branches.count - 1].completed(with: text)
-                if let conversation { self.cardConversation = conversation }
-                current = ResultCardPayload(
-                    text: current.text, isError: current.isError, title: current.title, icon: current.icon,
-                    isStreaming: current.isStreaming, original: current.original,
-                    canFollowUp: current.canFollowUp, presentation: current.presentation,
-                    versionIndex: current.versionIndex, versionCount: current.versionCount,
-                    branches: branches
-                )
-                self.modeStore.resultCard = current
-            }
-            do {
-                var accumulated = ""
-                for try await chunk in provider.processStream(branching: conversation, selection: branchText, stepIndex: parentIndex) {
-                    guard stillCurrent() else { return }
-                    accumulated += chunk
-                    apply(text: AIRequestSupport.extractResultText(accumulated), streaming: true, conversation: nil)
-                }
-                guard stillCurrent() else { return }
-                let finalResponse = AIRequestSupport.extractResultText(accumulated)
-                apply(text: finalResponse,
-                      streaming: false,
-                      conversation: conversation.appendBranch(instruction: branchText, result: finalResponse, parentIndex: parentIndex))
-            } catch {
-                Log.ai.error("Explain-selection failed: \(error.localizedDescription, privacy: .public)")
-            }
+            return
         }
-        activeStreamingTask = task
+        guard modeStore.mode == .content,
+              let card = modeStore.resultCard, !card.isStreaming, !card.isError,
+              let window = panel else {
+            runBoundAction(action, with: context)
+            return
+        }
+        // Reading our own window's Accessibility tree must not happen on the main thread: the
+        // window server serves that tree from the app, so a synchronous read blocks on the very
+        // thread that would answer it and times out. The term decides what the press means, so
+        // the decision waits for it; nothing else happens in the meantime.
+        let cardAtPress = card
+        let conversation = cardConversation ?? AIConversation(original: card.original ?? card.text, steps: [])
+        let presetID = activeAIPresetID
+        let scale = currentPopupScale
+        let theme = currentEffectiveTheme
+        let scheme = currentEffectiveColorScheme
+        Task { @MainActor in
+            let term = await PopupSelectionReader().selectedText(in: window)
+            guard let term,
+                  SelectedRangeTracker.shouldOfferExplain(selection: term, in: "") else {
+                self.runBoundAction(action, with: context)
+                return
+            }
+            guard self.modeStore.mode == .content, let liveWindow = self.panel else { return }
+            self.explainWindows.show(
+                ExplainRequest(
+                    term: term,
+                    surrounding: cardAtPress.text,
+                    conversation: conversation,
+                    stepIndex: max(0, cardAtPress.versionIndex - 1),
+                    presetID: presetID
+                ),
+                beside: liveWindow.frame,
+                scale: scale,
+                effectiveTheme: theme,
+                colorScheme: scheme
+            )
+        }
     }
 
     /// Runs a follow-up instruction on the card's current text. The card re-streams in place and diffs against the text it ran on.
@@ -2333,10 +2374,7 @@ public class PopupWindowController {
             icon: nil,
             isStreaming: true,
             original: previous.original,
-            isRefining: true,
-            // A follow-up re-streams the main answer in the same card; the explain branches
-            // already answered from it stay put instead of vanishing mid-conversation.
-            branches: previous.branches
+            isRefining: true
         )
 
         let task = Task { @MainActor in
@@ -2456,26 +2494,6 @@ public class PopupWindowController {
             if let found = findResultCardKeyCatcher(in: subview) { return found }
         }
         return nil
-    }
-
-    /// Runs an AI preset directly against `context`, the path the Space-double-tap explain uses.
-    /// Shows the action bar briefly so the result card has a session to attach to, then streams.
-    /// `surrounding` is the passage the selection sits in; it is appended to the prompt so the
-    /// explanation is grounded in the surrounding text, without the model treating it as the term.
-    public func runAIPresetDirectly(presetID: String, context: SelectionContext, surrounding: String? = nil) {
-        guard AIServiceManager.shared.isAIEnabled,
-              let preset = AIServiceManager.shared.preset(forActionID: AIAction(presetID: presetID, title: "").id),
-              preset.isEnabled else { return }
-        let selectionContext = Self.anchoredContext(context.with(
-            pasteTargetAvailable: PasteAvailability.effective(policy: context.appPolicy, probe: modeStore.canPaste)
-        ))
-        var prompt = AIServiceManager.shared.promptForPreset(preset)
-        prompt = Self.explainPrompt(base: prompt, surrounding: surrounding)
-        show(for: selectionContext, pasteAvailable: selectionContext.pasteTargetAvailable)
-        runAIPreset(prompt: prompt,
-                    title: preset.title,
-                    presetID: preset.id,
-                    inputText: selectionContext.text)
     }
 
     /// Appends the passage the selection sits in to the preset prompt. The selected text itself is
@@ -2606,7 +2624,6 @@ public class PopupWindowController {
         let selectionText = inputText ?? selection.text
         let originalForCard = inputText != nil ? (inputText!.isEmpty ? nil : inputText) : nil
         let overrideOriginal = inputText != nil
-        self.lastAIPresetInputText = inputText
         let anchorFrame = panel?.frame ?? lastPopupFrame
         let targetCanPaste = PasteAvailability.effective(policy: selection.appPolicy, probe: modeStore.canPaste)
 
@@ -3051,7 +3068,7 @@ public class PopupWindowController {
     }
 
     /// Runs a leaf action from a per-action hotkey. Reuses the on-screen session if up; otherwise opens on the selection so paste and preview have a delivery context.
-    func runBoundAction(_ action: any Action, with context: ActionContext, pasteAvailable: Bool? = nil) {
+    func runBoundAction(_ action: any Action, with context: ActionContext, pasteAvailable: Bool? = nil, surrounding: String? = nil) {
         guard canPerformAction(action, in: context) else { return }
         if panel?.isVisible != true {
             show(for: context.selection, pasteAvailable: pasteAvailable)
@@ -3060,7 +3077,8 @@ public class PopupWindowController {
         }
         if ActionIdentity.isAIPreset(action) {
             guard let preset = AIServiceManager.shared.preset(forActionID: action.id) else { return }
-            runAIPreset(prompt: AIServiceManager.shared.promptForPreset(preset), title: preset.title, presetID: preset.id)
+            let prompt = Self.explainPrompt(base: AIServiceManager.shared.promptForPreset(preset), surrounding: surrounding)
+            runAIPreset(prompt: prompt, title: preset.title, presetID: preset.id)
             return
         }
         runAction(action, with: context, isSecondaryClick: false)

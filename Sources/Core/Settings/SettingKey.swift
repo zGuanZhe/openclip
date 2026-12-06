@@ -80,24 +80,6 @@ public enum UpdateChannel: String, Codable, CaseIterable, Sendable {
 }
 
 /// Modifier key whose double-tap opens the popup ("none" | "option" | "command" | "control" | "shift").
-public enum DoubleTapModifier: String, Codable, CaseIterable, Sendable {
-    case none
-    case option
-    case command
-    case control
-    case shift
-
-    public var modifierFlag: ModifierFlags? {
-        switch self {
-        case .none: return nil
-        case .option: return .option
-        case .command: return .command
-        case .control: return .control
-        case .shift: return .shift
-        }
-    }
-}
-
 public extension SettingKey where Value == [String] {
     static var actionOrder: SettingKey<[String]> { SettingKey<[String]>("action.order", defaultValue: []) }
 }
@@ -144,7 +126,6 @@ public extension SettingKey where Value == Bool {
     static var startAtLogin: SettingKey<Bool> { SettingKey<Bool>("startAtLogin", defaultValue: false) }
     /// Plays a short system sound when an action copies to the clipboard.
     static var playActionSound: SettingKey<Bool> { SettingKey<Bool>("playActionSound", defaultValue: false) }
-    static var captureTextAutoCopy: SettingKey<Bool> { SettingKey<Bool>("captureTextAutoCopy", defaultValue: true) }
     static var completionCopyToClipboard: SettingKey<Bool> { SettingKey<Bool>("completionCopyToClipboard", defaultValue: false) }
     /// When true, Word Completion appears only if the word is misspelled in every enabled keyboard input language.
     static var completionOnlyMisspelled: SettingKey<Bool> { SettingKey<Bool>("completionOnlyMisspelled", defaultValue: true) }
@@ -225,8 +206,6 @@ public extension SettingKey where Value == String {
 
     /// Which update feed the app follows: `UpdateChannel.stable` (default) or `UpdateChannel.beta`.
     static var updateChannel: SettingKey<String> { SettingKey<String>("updates.channel", defaultValue: UpdateChannel.stable.rawValue) }
-    /// `DoubleTapModifier` raw value for triggering the popup via modifier double-tap.
-    static var doubleTapModifier: SettingKey<String> { SettingKey<String>("doubleTapModifier", defaultValue: DoubleTapModifier.none.rawValue) }
 
     /// Matches the legacy `action.<id>.option.<optID>` key so stored values migrate unchanged.
     static func actionOption(actionID: String, optionID: String, default defaultValue: String = "") -> SettingKey<String> {

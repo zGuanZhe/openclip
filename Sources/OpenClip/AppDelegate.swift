@@ -15,8 +15,6 @@ import SDWebImageSVGCoder
 class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private var statusBarController: StatusBarController?
     private var selectionMonitor: (any SelectionMonitoring)?
-    private var doubleTapMonitor: DoubleTapModifierMonitor?
-    private var spaceDoubleTapMonitor: SpaceDoubleTapMonitor?
     private var popupController: PopupWindowController?
     private var captureTextController: CaptureTextController?
     private var aiActionSync: AIActionSync?
@@ -35,8 +33,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        doubleTapMonitor?.stop()
-        spaceDoubleTapMonitor?.stop()
         selectionMonitor?.stop()
         captureTextController?.cancel()
         ExtensionUpdateManager.shared.stopAutomaticUpdates()
@@ -152,41 +148,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
             return bundleID == source
         }
         selectionMonitor = macMonitor
-        let doubleTap = DoubleTapModifierMonitor(
-            popupController: controller,
-            selectionMonitor: macMonitor,
-            captureTextController: captureController
-        )
-        doubleTap.onDidShowActionBar = { [weak self] in
-            self?.coachMarkController?.dismiss()
-        }
-        doubleTapMonitor = doubleTap
-
         HotkeyManager.shared.setup(popupController: controller, selectionMonitor: macMonitor, captureTextController: captureController)
 
         // This install is a personal tool that should be running whenever the user reads something.
         if !LaunchAtLoginManager.shared.isEnabled {
             LaunchAtLoginManager.shared.isEnabled = true
         }
-
-        // Double-tap Space explains the current selection, using the passage it sits in as context.
-        let spaceMonitor = SpaceDoubleTapMonitor()
-        spaceMonitor.selectionMonitor = macMonitor
-        spaceMonitor.isCaptureActive = { [weak captureController] in captureController?.isCapturing == true }
-        spaceMonitor.onExplain = { [weak controller] context, surrounding in
-            controller?.runAIPresetDirectly(presetID: "explain", context: context, surrounding: surrounding)
-        }
-        spaceMonitor.onNoSelection = { [weak controller] in
-            controller?.showToast(
-                StatusFeedback(
-                    message: String(localized: "Select some text first, then double-tap Space to explain it."),
-                    style: .info,
-                    symbolName: "text.cursor"
-                ),
-                at: NSEvent.mouseLocation
-            )
-        }
-        spaceDoubleTapMonitor = spaceMonitor
 
         let optionStore = SecretActionOptionStore()
         ExtensionManager.shared.actionFactory = DefaultActionFactory(optionStore: optionStore, isSelectionCurrent: { [weak self] selection in
@@ -234,7 +201,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         let lastRunBuild = DefaultSettingsStore.shared.get(.lastRunBuild)
         let completedOnboarding = DefaultSettingsStore.shared.get(.hasCompletedOnboarding)
         let isGranted = PermissionManager.shared.isAccessibilityGranted
-        let isAppEnabled = DefaultSettingsStore.shared.get(.isAppEnabled)
 
         let launchScenario = AppLaunchClassifier.classify(
             lastRunVersion: lastRunVersion,
@@ -256,8 +222,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
                 showPermissionRecovery(isUpdate: true)
             } else {
                 selectionMonitor?.start()
-                doubleTapMonitor?.start()
-                spaceDoubleTapMonitor?.start()
                 showPostOnboardingCoachMark()
             }
         case .permissionRecovery:
@@ -269,8 +233,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
             }
             if isGranted {
                 selectionMonitor?.start()
-                doubleTapMonitor?.start()
-                spaceDoubleTapMonitor?.start()
             }
             showPostOnboardingCoachMark()
             Task {
@@ -315,12 +277,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
             Task { @MainActor in
                 if granted {
                     self?.selectionMonitor?.start()
-                    self?.doubleTapMonitor?.start()
-                    self?.spaceDoubleTapMonitor?.start()
                 } else {
                     self?.selectionMonitor?.stop()
-                    self?.doubleTapMonitor?.stop()
-                    self?.spaceDoubleTapMonitor?.stop()
                 }
             }
         }
@@ -334,8 +292,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
             self?.popupController?.isOnboardingVisible = false
             if PermissionManager.shared.isAccessibilityGranted {
                 self?.selectionMonitor?.start()
-                self?.doubleTapMonitor?.start()
-                    self?.spaceDoubleTapMonitor?.start()
             }
             self?.showPostOnboardingCoachMark()
         }
@@ -353,8 +309,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
                 DefaultSettingsStore.shared.set(.lastRunBuild, value: currentBuild)
                 if PermissionManager.shared.isAccessibilityGranted {
                     self?.selectionMonitor?.start()
-                    self?.doubleTapMonitor?.start()
-                    self?.spaceDoubleTapMonitor?.start()
                 }
                 self?.showPostOnboardingCoachMark()
             },

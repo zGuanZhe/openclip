@@ -423,9 +423,13 @@ final class ActionResultDeliveryTests: XCTestCase {
     // MARK: - RuleEngine propagates denyPaste
 
     @MainActor
-    func testRuleEngineResolvesDenyPaste() {
+    func testRuleEngineResolvesDenyPaste() throws {
+        // Never the user's real rules file: `addOrUpdateRule` saves, and the default URL is ~/.openclip.
+        let saveURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rules-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: saveURL) }
         RuleEngine.shared.reset()
-        RuleEngine.shared.addOrUpdateRule(AppRule(bundleIdentifiers: ["com.example.terminal"], denyPaste: true))
+        RuleEngine.shared.addOrUpdateRule(AppRule(bundleIdentifiers: ["com.example.terminal"], denyPaste: true), saveURL: saveURL)
         let policy = RuleEngine.shared.resolvePolicies(for: "com.example.terminal")
         XCTAssertTrue(policy.denyPaste)
         RuleEngine.shared.reset()

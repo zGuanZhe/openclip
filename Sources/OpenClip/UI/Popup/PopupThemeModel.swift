@@ -216,7 +216,8 @@ public extension EnvironmentValues {
 
 // MARK: - Shared Card Chrome
 
-/// Shared footer control surface. Glass uses Liquid Glass on macOS 26+; classic keeps its tinted fill.
+/// Controls inside a card or palette use the action bar's look: plain at rest, the bar's hover
+/// fill under the pointer. Callers own the foreground so the text can turn white on hover.
 struct PopupFooterButtonChrome: ViewModifier {
     let effectiveTheme: String
     let colorScheme: ColorScheme
@@ -228,48 +229,8 @@ struct PopupFooterButtonChrome: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        Group {
-            if effectiveTheme == "glass",
-               #available(macOS 26.0, *),
-               !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
-                if let tint {
-                    content
-                        .background(shape.fill(tint.opacity(colorScheme == .light ? 1.0 : (isHovered ? 0.38 : 0.28))))
-                        .background(.ultraThinMaterial, in: shape)
-                        .glassEffect(.regular.tint(tint.opacity(colorScheme == .light ? 1.0 : 0.42)).interactive(), in: shape)
-                        .overlay(shape.stroke(Color.white.opacity(0.24), lineWidth: 0.5))
-                } else {
-                    content
-                        .background(shape.fill(Color.primary.opacity(isHovered ? 0.14 : 0.08)))
-                        .background(.ultraThinMaterial, in: shape)
-                        .glassEffect(.regular.interactive(), in: shape)
-                        .overlay(
-                            shape.stroke(
-                                colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.10),
-                                lineWidth: 0.5
-                            )
-                        )
-                }
-            } else {
-                content
-                    .background(
-                        shape.fill(
-                        tint?.opacity(isHovered ? 0.85 : 1.0)
-                            ?? Color.primary.opacity(isHovered
-                                ? (colorScheme == .dark ? 0.18 : 0.12)
-                                : (colorScheme == .dark ? 0.12 : 0.07))
-                        )
-                    )
-                    .overlay(
-                        shape.stroke(
-                            tint == nil
-                                ? (colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08))
-                                : Color.white.opacity(0.20),
-                            lineWidth: 0.5
-                        )
-                    )
-            }
-        }
+        content
+            .background(shape.fill(isHovered ? (tint ?? PopupThemeModel.barHoverFill) : Color.clear))
     }
 }
 
@@ -307,58 +268,16 @@ extension View {
     }
 }
 
-/// Compact circular chrome for the result card's header controls.
+/// Round hover fill for a card header's controls; nothing is drawn at rest.
 private struct PopupHeaderButtonChrome: ViewModifier {
     let effectiveTheme: String
     let colorScheme: ColorScheme
     let isHovered: Bool
     var tint: Color? = nil
 
-    private let shape = Circle()
-
     func body(content: Content) -> some View {
-        Group {
-            if effectiveTheme == "glass",
-               #available(macOS 26.0, *),
-               !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
-                if let tint {
-                    content
-                        .background(shape.fill(tint.opacity(isHovered ? 0.38 : 0.28)))
-                        .background(.ultraThinMaterial, in: shape)
-                        .glassEffect(.regular.tint(tint.opacity(0.42)).interactive(), in: shape)
-                        .overlay(shape.stroke(Color.white.opacity(0.24), lineWidth: 0.5))
-                } else {
-                    content
-                        .background(shape.fill(Color.primary.opacity(isHovered ? 0.14 : 0.08)))
-                        .background(.ultraThinMaterial, in: shape)
-                        .glassEffect(.regular.interactive(), in: shape)
-                        .overlay(
-                            shape.stroke(
-                                colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.10),
-                                lineWidth: 0.5
-                            )
-                        )
-                }
-            } else {
-                content
-                    .background(
-                        shape.fill(
-                            tint?.opacity(isHovered ? 0.85 : 1.0)
-                                ?? Color.primary.opacity(isHovered
-                                    ? (colorScheme == .dark ? 0.18 : 0.12)
-                                    : (colorScheme == .dark ? 0.12 : 0.07))
-                        )
-                    )
-                    .overlay(
-                        shape.stroke(
-                            tint == nil
-                                ? (colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08))
-                                : Color.white.opacity(0.20),
-                            lineWidth: 0.5
-                        )
-                    )
-            }
-        }
+        content
+            .background(Circle().fill(isHovered ? (tint ?? PopupThemeModel.barHoverFill) : Color.clear))
     }
 }
 

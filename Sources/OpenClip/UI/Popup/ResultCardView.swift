@@ -404,7 +404,7 @@ public struct ResultCardView: View {
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 11 * scale, weight: .bold))
-                    .foregroundColor(isChevronHovered ? .primary : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.65))
+                    .foregroundColor(isChevronHovered ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.65))
                     .frame(width: 22 * scale, height: 22 * scale)
                     .popupHeaderButtonChrome(
                         effectiveTheme: effectiveTheme,
@@ -468,7 +468,7 @@ public struct ResultCardView: View {
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 9.5 * scale, weight: .bold))
-                .foregroundColor(isCloseHovered ? .primary : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.65))
+                .foregroundColor(isCloseHovered ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.65))
                 .frame(width: 22 * scale, height: 22 * scale)
                 .popupHeaderButtonChrome(
                     effectiveTheme: effectiveTheme,
@@ -506,7 +506,7 @@ public struct ResultCardView: View {
         } label: {
             Image(systemName: "arrow.left.arrow.right")
                 .font(.system(size: 10 * scale, weight: .bold))
-                .foregroundColor(showsDiff ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(isDiffHovered ? 0.9 : 0.6))
+                .foregroundColor((showsDiff || isDiffHovered) ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.6))
                 .frame(width: 22 * scale, height: 22 * scale)
                 .popupHeaderButtonChrome(
                     effectiveTheme: effectiveTheme,
@@ -528,7 +528,7 @@ public struct ResultCardView: View {
         } label: {
             Image(systemName: isPinned ? "pin.fill" : "pin")
                 .font(.system(size: 10 * scale, weight: .bold))
-                .foregroundColor(isPinned ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(isPinHovered ? 0.9 : 0.6))
+                .foregroundColor((isPinned || isPinHovered) ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.6))
                 .frame(width: 22 * scale, height: 22 * scale)
                 .popupHeaderButtonChrome(
                     effectiveTheme: effectiveTheme,
@@ -838,7 +838,6 @@ public struct ResultCardView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10 * scale) {
                         bodyText
-                        branchesSection
                     }
                     .font(.system(size: 13.5 * scale, weight: .regular))
                     .lineSpacing(3.5 * scale)
@@ -926,52 +925,6 @@ public struct ResultCardView: View {
             return false
         case nil:
             return payload.canFollowUp && MarkdownPresence.isMarkdown(payload.text)
-        }
-    }
-
-    /// "Explain this word" answers, each nested under a rule and asked from the word
-    /// the user picked in the answer above.
-    @ViewBuilder
-    private var branchesSection: some View {
-        if !payload.branches.isEmpty {
-            VStack(alignment: .leading, spacing: 8 * scale) {
-                ForEach(Array(payload.branches.enumerated()), id: \.offset) { _, branch in
-                    branchBlock(branch)
-                }
-            }
-        }
-    }
-
-    private func branchBlock(_ branch: BranchPayload) -> some View {
-        VStack(alignment: .leading, spacing: 3 * scale) {
-            HStack(spacing: 4) {
-                Image(systemName: "arrow.turn.down.right")
-                    .imageScale(.small)
-                    .foregroundStyle(.secondary)
-                Text(branch.instruction)
-                    .font(.system(size: 11.5 * scale, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            if branch.text.isEmpty && branch.isStreaming {
-                ProgressView().controlSize(.mini)
-            } else {
-                // The branch answer stays selectable too, so a term inside it can be explained
-                // the same way as one in the main answer.
-                SelectableTextView(text: branch.text,
-                                   fontSize: 12.5 * scale,
-                                   onSelectionChange: { term in
-                                       selectedTerm = SelectedRangeTracker.shouldOfferExplain(selection: term, in: branch.text) ? term : nil
-                                   })
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.leading, 10 * scale)
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(Color.secondary.opacity(0.35))
-                .frame(width: 1)
         }
     }
 
@@ -1101,7 +1054,10 @@ public struct ResultCardView: View {
             }
 
             TextField(
-                payload.isStreaming ? String(localized: "Refining…") : String(localized: "Follow up…"),
+                // A card that has no answer yet is generating one, not refining one.
+                payload.isStreaming
+                    ? (payload.text.isEmpty ? String(localized: "Generating…") : String(localized: "Refining…"))
+                    : String(localized: "Follow up…"),
                 text: $followUp
             )
             .textFieldStyle(.plain)
@@ -1232,7 +1188,7 @@ public struct ResultCardView: View {
                 }
                 .lineLimit(1)
                 .fixedSize()
-                .foregroundColor(PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
+                .foregroundColor(isCopyHovered ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
                 .padding(.horizontal, 10 * scale)
                 .padding(.vertical, 6 * scale)
                 .popupFooterButtonChrome(
@@ -1258,7 +1214,7 @@ public struct ResultCardView: View {
                 }
                 .lineLimit(1)
                 .fixedSize()
-                .foregroundColor(.white)
+                .foregroundColor(isSaveHovered ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
                 .padding(.horizontal, 10 * scale)
                 .padding(.vertical, 6 * scale)
                 .popupFooterButtonChrome(
@@ -1597,7 +1553,7 @@ public struct ResultCardView: View {
                 }
                 .lineLimit(1)
                 .fixedSize()
-                .foregroundColor(.white)
+                .foregroundColor(isCopyHovered ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
                 .padding(.horizontal, 10 * scale)
                 .padding(.vertical, 6 * scale)
                 .popupFooterButtonChrome(
@@ -1625,7 +1581,7 @@ public struct ResultCardView: View {
                     }
                     .lineLimit(1)
                     .fixedSize()
-                    .foregroundColor(PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
+                    .foregroundColor(isSaveHovered ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
                     .padding(.horizontal, 10 * scale)
                     .padding(.vertical, 6 * scale)
                     .popupFooterButtonChrome(
@@ -1665,7 +1621,7 @@ public struct ResultCardView: View {
                 }
                 .lineLimit(1)
                 .fixedSize()
-                .foregroundColor(isCopyPrimary ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
+                .foregroundColor(isCopyHovered ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
                 .padding(.horizontal, 10 * scale)
                 .padding(.vertical, 6 * scale)
                 .popupFooterButtonChrome(
@@ -1693,7 +1649,7 @@ public struct ResultCardView: View {
                     }
                     .lineLimit(1)
                     .fixedSize()
-                    .foregroundColor(.white)
+                    .foregroundColor(isPasteHovered ? .white : PopupThemeModel.restForeground(for: effectiveTheme).opacity(0.85))
                     .padding(.horizontal, 10 * scale)
                     .padding(.vertical, 6 * scale)
                     .popupFooterButtonChrome(

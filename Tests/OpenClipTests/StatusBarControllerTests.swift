@@ -206,28 +206,16 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(RuleEngine.shared.resolvePolicies(for: "com.google.Chrome").disabled)
     }
 
-    func testAppearAutomaticallyMenuItemTogglesState() {
-        let store = MemorySettingsStore()
-        store.set(.isAppEnabled, value: true)
+    /// Selecting text must never summon the popup on its own; the menu has no switch to turn that on.
+    func testStatusMenuHasNoAutomaticAppearanceSwitch() {
         let controller = StatusBarController(
-            settingsStore: store,
+            settingsStore: MemorySettingsStore(),
             notificationCenter: NotificationCenter(),
             rulesSaveURL: tempRulesURL
         )
-        guard let toggleItem = controller.toggleEnabledItem else {
-            return XCTFail("Expected toggleEnabledItem to be present")
-        }
-
-        XCTAssertEqual(toggleItem.title, "Appear Automatically")
-        XCTAssertEqual(toggleItem.state, .on)
-
-        store.set(.isAppEnabled, value: false)
-        controller.updateStatusItem(isEnabled: false)
-        XCTAssertEqual(toggleItem.state, .off)
-
-        controller.toggleEnabled()
-        XCTAssertTrue(store.get(.isAppEnabled))
-        XCTAssertEqual(toggleItem.state, .on)
+        let titles = controller.rootMenu?.items.map(\.title) ?? []
+        XCTAssertFalse(titles.contains("Appear Automatically"))
+        XCTAssertFalse(titles.contains("Hold Mouse to Trigger"))
     }
 
     func testDisableAppItemIsTopLevelAndHidesWithoutApp() {

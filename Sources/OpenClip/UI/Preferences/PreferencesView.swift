@@ -398,12 +398,9 @@ public struct PreferencesView: View {
         }
 
         let generalControls: [(String, String)] = [
-            (GeneralSearchTarget.appearAutomatically, "Appear Automatically"),
-            (GeneralSearchTarget.holdMouseToTrigger, "Hold Mouse to Trigger"),
-            (GeneralSearchTarget.doubleTapModifier, "Popup Bar"),
             (GeneralSearchTarget.commandPalette, "Command Palette"),
             (GeneralSearchTarget.captureText, "Capture Text"),
-            (GeneralSearchTarget.captureTextAutoCopy, "Copy to Clipboard Automatically"),
+            (GeneralSearchTarget.captureTextToClipboard, "Capture Text to Clipboard"),
             (GeneralSearchTarget.saveLocation, "Save Location"),
             (GeneralSearchTarget.browser, "Browser"),
             (GeneralSearchTarget.playActionSound, "Play Sound"),
@@ -417,8 +414,8 @@ public struct PreferencesView: View {
             let extraAliases: [String] = switch control.0 {
             case GeneralSearchTarget.browser:
                 ["Links", "Open Links In", "Default Browser"]
-            case GeneralSearchTarget.doubleTapModifier:
-                ["Double-Tap", "Double-Tap Key", "Double-Tap Modifier", "Shortcut"]
+            case GeneralSearchTarget.captureTextToClipboard:
+                ["OCR", "Screenshot", "Copy OCR"]
             default:
                 []
             }

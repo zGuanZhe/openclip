@@ -39,7 +39,6 @@ public enum SettingsCatalog {
             SettingKey.completionCopyToClipboard.erased,
             SettingKey.completionOnlyMisspelled.erased,
             SettingKey.completionDisplayMode.erased,
-            SettingKey.captureTextAutoCopy.erased,
             SettingKey.playActionSound.erased,
             SettingKey.actionSoundName.erased,
             SettingKey.actionSoundCustomName.erased,
@@ -62,7 +61,6 @@ public enum SettingsCatalog {
 
             // Gesture / lifecycle
             SettingKey.mouseHoldDuration.erased,
-            SettingKey.doubleTapModifier.erased,
             SettingKey.pauseUntilTimestamp.erased,
             SettingKey.onboardingCompletedAt.erased,
             SettingKey.lastRunVersion.erased,

@@ -13,13 +13,8 @@ import KeyboardShortcuts
 
 @MainActor
 struct GeneralTab: View {
-    /// Backed by the settings store — the single owner of `isAppEnabled`.
-    @State private var isAppEnabled: Bool
     @State private var showMenuBarIcon: Bool
-    @State private var isMouseHoldEnabled: Bool
-    @Setting(SettingKey.captureTextAutoCopy) private var captureTextAutoCopy
     @Setting(SettingKey.showSearchAllActions) private var showSearchAllActions
-    @Setting(SettingKey.doubleTapModifier) private var doubleTapModifier
     @Setting(SettingKey.playActionSound) private var playActionSound
     @Setting(SettingKey.actionSoundName) private var actionSoundName
     @Setting(SettingKey.linkBrowser) private var linkBrowser
@@ -36,9 +31,7 @@ struct GeneralTab: View {
 
     /// Initializes preference state from the shared settings store.
     init() {
-        _isAppEnabled = State(initialValue: DefaultSettingsStore.shared.get(.isAppEnabled))
         _showMenuBarIcon = State(initialValue: DefaultSettingsStore.shared.get(.showMenuBarIcon))
-        _isMouseHoldEnabled = State(initialValue: DefaultSettingsStore.shared.get(.isMouseHoldEnabled))
         _fileSaveLocation = State(initialValue: DefaultSettingsStore.shared.get(.fileSaveLocation))
     }
 
@@ -46,70 +39,7 @@ struct GeneralTab: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 20) {
-                // Everything that decides how the popup and palette are summoned
-                SettingsCard("Selection & Mouse") {
-                    SettingsToggleRow(
-                        title: "Appear Automatically",
-                        info: "Show the popup as soon as text is selected.",
-                        systemImage: "cursorarrow",
-                        plainIcon: true,
-                        isOn: $isAppEnabled
-                    )
-                    .id(GeneralSearchTarget.appearAutomatically)
-                    .modifier(SettingsSearchHighlight(isHighlighted: highlightedControlID == GeneralSearchTarget.appearAutomatically))
-                    .onChange(of: isAppEnabled) { _, newValue in
-                        DefaultSettingsStore.shared.set(.isAppEnabled, value: newValue)
-                        NotificationCenter.default.post(name: Notification.Name("OpenClipEnabledStateChanged"), object: newValue)
-                    }
-
-                    SettingsDivider()
-
-                    SettingsToggleRow(
-                        title: "Hold Mouse to Trigger",
-                        info: "Press and hold without moving the mouse to summon the popup.",
-                        systemImage: "hand.tap",
-                        plainIcon: true,
-                        isOn: $isMouseHoldEnabled
-                    )
-                    .id(GeneralSearchTarget.holdMouseToTrigger)
-                    .modifier(SettingsSearchHighlight(isHighlighted: highlightedControlID == GeneralSearchTarget.holdMouseToTrigger))
-                    .onChange(of: isMouseHoldEnabled) { _, newValue in
-                        DefaultSettingsStore.shared.set(.isMouseHoldEnabled, value: newValue)
-                    }
-                }
-                .onReceive(NotificationCenter.default.publisher(for: Notification.Name("OpenClipEnabledStateChanged"))) { notification in
-                    isAppEnabled = (notification.object as? Bool) ?? DefaultSettingsStore.shared.get(.isAppEnabled)
-                }
-
                 SettingsCard("Shortcuts") {
-                    SettingsRow(
-                        title: "Popup Bar",
-                        info: "Press a key twice to show the popup bar, even when Appear Automatically is off.",
-                        systemImage: "keyboard",
-                        plainIcon: true
-                    ) {
-                        Picker(
-                            "Popup Bar",
-                            selection: Binding(
-                                get: { DoubleTapModifier(rawValue: doubleTapModifier)?.rawValue ?? DoubleTapModifier.none.rawValue },
-                                set: { doubleTapModifier = $0 }
-                            )
-                        ) {
-                            Text("Off").tag(DoubleTapModifier.none.rawValue)
-                            Text("Double-Tap ⌥ Option").tag(DoubleTapModifier.option.rawValue)
-                            Text("Double-Tap ⌘ Command").tag(DoubleTapModifier.command.rawValue)
-                            Text("Double-Tap ⌃ Control").tag(DoubleTapModifier.control.rawValue)
-                            Text("Double-Tap ⇧ Shift").tag(DoubleTapModifier.shift.rawValue)
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .fixedSize()
-                    }
-                    .id(GeneralSearchTarget.doubleTapModifier)
-                    .modifier(SettingsSearchHighlight(isHighlighted: highlightedControlID == GeneralSearchTarget.doubleTapModifier))
-
-                    SettingsDivider()
-
                     SettingsRow(
                         title: "Command Palette",
                         info: "Open the search palette for selected text or clipboard.",
@@ -123,30 +53,29 @@ struct GeneralTab: View {
 
                     SettingsDivider()
 
-                    VStack(alignment: .leading, spacing: 0) {
-                        SettingsRow(
-                            title: "Capture Text",
-                            info: "Select a screen region to extract text.",
-                            systemImage: "viewfinder",
-                            plainIcon: true
-                        ) {
-                            Shortcut(for: .captureText)
-                        }
-                        .id(GeneralSearchTarget.captureText)
-                        .modifier(SettingsSearchHighlight(isHighlighted: highlightedControlID == GeneralSearchTarget.captureText))
-
-                        Toggle("Copy to Clipboard Automatically", isOn: $captureTextAutoCopy)
-                            .toggleStyle(.checkbox)
-                            .controlSize(.small)
-                            .font(.system(size: 12))
-                            .foregroundStyle(SettingsDesignTokens.secondaryText)
-                            .help(String(localized: "The action popup still opens after capture."))
-                            .padding(.leading, SettingsDesignTokens.dividerInsetLeading + 4)
-                            .padding(.trailing, SettingsDesignTokens.sectionCardPaddingH)
-                            .padding(.bottom, SettingsDesignTokens.sectionCardPaddingV)
-                            .id(GeneralSearchTarget.captureTextAutoCopy)
-                            .modifier(SettingsSearchHighlight(isHighlighted: highlightedControlID == GeneralSearchTarget.captureTextAutoCopy))
+                    SettingsRow(
+                        title: "Capture Text",
+                        info: "Select a screen region to extract text, then choose Copy, Translate or Explain.",
+                        systemImage: "viewfinder",
+                        plainIcon: true
+                    ) {
+                        Shortcut(for: .captureText)
                     }
+                    .id(GeneralSearchTarget.captureText)
+                    .modifier(SettingsSearchHighlight(isHighlighted: highlightedControlID == GeneralSearchTarget.captureText))
+
+                    SettingsDivider()
+
+                    SettingsRow(
+                        title: "Capture Text to Clipboard",
+                        info: "Select a screen region to extract text and copy it straight to the clipboard.",
+                        systemImage: "doc.on.clipboard",
+                        plainIcon: true
+                    ) {
+                        Shortcut(for: .captureTextToClipboard)
+                    }
+                    .id(GeneralSearchTarget.captureTextToClipboard)
+                    .modifier(SettingsSearchHighlight(isHighlighted: highlightedControlID == GeneralSearchTarget.captureTextToClipboard))
                 }
 
                 SettingsCard("Files & Links") {

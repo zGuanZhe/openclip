@@ -2241,62 +2241,6 @@
         }
       }
     },
-    "Appear Automatically is off": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已关闭自动弹出"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已關閉自動彈出"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’affichage automatique est désactivé"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「自動表示」はオフです"
-          }
-        }
-      }
-    },
-    "Appear Automatically is on": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已开启自动弹出"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已開啟自動彈出"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’affichage automatique est activé"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「自動表示」はオンです"
-          }
-        }
-      }
-    },
     "Appear on Selection": {
       "localizations": {
         "zh-Hans": {
@@ -3973,6 +3917,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "テキストキャプチャのショートカット"
+          }
+        }
+      }
+    },
+    "Capture Text to Clipboard": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截图识字到剪贴板"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截圖辨識到剪貼簿"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capturer le texte dans le presse-papiers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面テキストをクリップボードへ"
           }
         }
       }
@@ -5905,34 +5877,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "選択したテキストをコピーします。"
-          }
-        }
-      }
-    },
-    "Copy to Clipboard Automatically": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动复制到剪贴板"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動複製到剪貼簿"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copier automatiquement dans le presse-papiers"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "クリップボードに自動的にコピー"
           }
         }
       }
@@ -11005,34 +10949,6 @@
         }
       }
     },
-    "Hold Mouse to Trigger": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按住鼠标触发"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按住滑鼠以觸發"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Maintenir la souris pour afficher"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "マウス長押しで起動"
-          }
-        }
-      }
-    },
     "Horizontal Position": {
       "localizations": {
         "zh-Hans": {
@@ -15373,6 +15289,34 @@
         }
       }
     },
+    "OpenClip is active": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenClip 已启用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenClip 已啟用"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenClip est actif"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenClip は有効です"
+          }
+        }
+      }
+    },
     "OpenClip is free and open source.": {
       "localizations": {
         "zh-Hans": {
@@ -16489,34 +16433,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "人気"
-          }
-        }
-      }
-    },
-    "Popup Bar": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "弹出栏"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "彈出列"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Barre contextuelle"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ポップアップバー"
           }
         }
       }
@@ -20301,30 +20217,58 @@
         }
       }
     },
-    "Select a screen region to extract text.": {
+    "Select a screen region to extract text and copy it straight to the clipboard.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择屏幕区域以提取文本。"
+            "value": "框选屏幕区域提取文字，并直接复制到剪贴板。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選取螢幕區域以擷取文字。"
+            "value": "框選螢幕區域擷取文字，並直接複製到剪貼簿。"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sélectionnez une zone de l’écran pour en extraire le texte."
+            "value": "Sélectionnez une zone de l’écran pour extraire le texte et le copier directement dans le presse-papiers."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面上の範囲を選択してテキストを抽出します。"
+            "value": "画面上の範囲を選択してテキストを抽出し、そのままクリップボードにコピーします。"
+          }
+        }
+      }
+    },
+    "Select a screen region to extract text, then choose Copy, Translate or Explain.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "框选屏幕区域提取文字，然后选择拷贝、翻译或解释。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "框選螢幕區域擷取文字，然後選擇拷貝、翻譯或解釋。"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionnez une zone de l’écran pour extraire le texte, puis choisissez Copier, Traduire ou Expliquer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面上の範囲を選択してテキストを抽出し、コピー・翻訳・説明を選びます。"
           }
         }
       }
